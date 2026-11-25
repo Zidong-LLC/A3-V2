@@ -16,7 +16,7 @@ tenga la plantilla APROBADA, los avisos empiezan a salir solos (no hay que tocar
    - **Cuerpo:**
 
      ```
-     🛵 Nueva recogida asignada
+     Nueva recogida asignada
      Orden: {{1}}
      Veterinaria: {{2}}
      Dirección: {{3}}
