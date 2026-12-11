@@ -2267,6 +2267,8 @@ WhatsApp queda del lado de A3 (plantillas de Meta).
       en la primera corrida, 3 ambiguos y 43 sin ficha quedan para A3. Decisión 019
 - [x] Push + deploy (OK del usuario en la hoja de aprobación, 11/12): 93b2259 vivo en Render 11/12 ~09:25
       Bogotá (14:25 UTC), /health 200. Verificar el primer emparejamiento tras el cron de las 10:00 Bogotá (15:00 UTC)
+- [x] Verificado tras el cron de las 15:00 UTC: automáticos 189 → 310 (+121, lo simulado), manuales 16,
+      pendientes 167 → 46 (3 ambiguos + Varvet + los sin ficha, para A3)
 
 ### B. Cobertura abierta: todo cliente con zona — APROBADA (11/12, hoja de aprobación); 2b sin marcar → No
 Re-medido con la pantalla real: Cobertura no muestra 493 de 887 (361 activos): 472 «Bogotá» o vacía, el resto
@@ -2282,7 +2284,8 @@ asignar motorizado a un lugar que no es localidad de Bogotá ni municipio cargad
       Re-medido: 4 de 5 vecinos → acierta 83 % (no 85-90 % como decía la hoja); 3 de 5 → 68 %
 - [x] Sin escribir en las fichas y sin migración. Decisión 020; 29 tests; suite 2479 passed; pantalla
       renderizada contra la base real (solo GET)
-- [ ] Commit local; push y deploy con OK del usuario
+- [x] Commit 9848221; push + deploy con OK del usuario (11/12, tras ver el diagrama antes/después):
+      495f8f8 vivo en Render 11/12 ~10:20 Bogotá, /health 200, /motorizados pide sesión (302)
 
 ### C. «Cobrado» de contraentrega por administración — APROBADA (11/12, hoja de aprobación)
 - [x] «Marcar cobrado» en el encabezado de los pedidos contraentrega (solo quien gestiona Facturación;
@@ -2293,7 +2296,8 @@ asignar motorizado a un lugar que no es localidad de Bogotá ni municipio cargad
 - [x] El motorizado no hace nada nuevo
 - [ ] A3: decir la cuenta de efectivo de Alegra (hay Caja general, Caja chica y 10 «Efectivo POS»; sus
       pagos en efectivo de hoy están repartidos entre terminales). Sin ella, la marca queda solo acá
-- [ ] Commit local; push y deploy con OK del usuario
+- [x] Commit f5027e4; push + deploy junto con B (495f8f8). Rutas `pedido-cobrado` y `-deshacer` vivas
+      (302 sin sesión) y `ordenes.js?v=3` servido con el botón
 
 ### D. Factura automática — necesita OK explícito (decisiones 016 y 017)
 - El borrador ya se crea solo en cada pedido (24 de 24 en 90 días). Falta emitir: `ALEGRA_EMISSION_ENABLED`
