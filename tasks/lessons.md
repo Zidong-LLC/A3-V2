@@ -947,3 +947,11 @@ el código, decisión, bitácora) y, si lo es, sacarlo de la lista y nombrarlo a
 quien lo tiene que apretar lo va a apretar: al motorizado no se le suman tareas administrativas. Y ninguna
 regla geográfica rechaza ni esconde un cliente: lo que no se reconoce se suma como zona nueva y A3 decide el
 motorizado.
+
+## 2026-12-11 — Una cifra que se le promete al usuario se mide con la misma función que va a usar la pantalla
+- La hoja de aprobación decía que la localidad aproximada acertaba «85-90 %». Esa mañana se había medido con
+  etiquetas de `territory` (solo barrios y localidades). La pantalla usa `_localidad_cliente`, que también
+  ubica por número de zona, y con esas etiquetas acertaba 68 % (3 de 5 vecinos) u 83 % (4 de 5).
+- Regla: antes de poner un número en una propuesta, medirlo con el mismo código y los mismos datos que va a
+  usar la implementación. Si al implementar el número cambia, decírselo al usuario con las dos cifras y
+  elegir la opción que respeta lo prometido (acá: acertar antes que cubrir).
