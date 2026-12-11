@@ -108,6 +108,9 @@ ALEGRA_EMISSION_ENABLED = os.environ.get("ALEGRA_EMISSION_ENABLED", "false").low
 # Decisión 018: id de la cuenta de Alegra donde entra la plata de Wompi. Con él, el pago en línea
 # aprobado queda registrado solo contra la factura emitida. Vacío = apagado (contabilidad a mano).
 ALEGRA_CUENTA_WOMPI = os.environ.get("ALEGRA_CUENTA_WOMPI", "").strip()
+# Decisión 021: id de la cuenta de Alegra donde entra el efectivo contraentrega que administración
+# marca «cobrado» en Pedidos. Vacío = la marca queda solo en la plataforma (contabilidad a mano).
+ALEGRA_CUENTA_EFECTIVO = os.environ.get("ALEGRA_CUENTA_EFECTIVO", "").strip()
 # Jerarquía PEDIDO → ÓRDENES → ANÁLISIS (decisión 011): la forma de pago no es un dato de
 # cada orden sino del PEDIDO — se pregunta UNA vez al cerrar y se emite UNA factura con todas
 # las órdenes. ENCENDIDO por defecto (2026-08-14): es lo acordado con A3, no un experimento,

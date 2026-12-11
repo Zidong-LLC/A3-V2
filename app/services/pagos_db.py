@@ -39,3 +39,24 @@ def actualizar(pago_id: str, estado: str, transaccion: str | None, crudo: dict) 
         "status": estado, "transaction_id": transaccion, "raw": crudo,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }).eq("id", pago_id).execute()
+
+
+# Cobro contraentrega marcado por administración (migración 043, decisión 021).
+def marcar_cobrado(pedido_id: str, monto: int, usuario: str) -> bool:
+    """True si quedó marcado; False si ya estaba cobrado (dos personas a la vez: gana una)."""
+    filas = (_client.table("pedidos").update({
+        "cobrado_at": datetime.now(timezone.utc).isoformat(), "cobrado_por": usuario, "cobrado_monto": monto,
+    }).eq("id", pedido_id).is_("cobrado_at", "null").execute()).data
+    return bool(filas)
+
+
+def deshacer_cobrado(pedido_id: str) -> bool:
+    """Solo mientras el pago no entró en Alegra: después se corrige allá, no acá."""
+    filas = (_client.table("pedidos").update({
+        "cobrado_at": None, "cobrado_por": None, "cobrado_monto": None,
+    }).eq("id", pedido_id).is_("cobro_alegra_id", "null").execute()).data
+    return bool(filas)
+
+
+def guardar_cobro_alegra(pedido_id: str, pago_alegra_id: str) -> None:
+    _client.table("pedidos").update({"cobro_alegra_id": pago_alegra_id}).eq("id", pedido_id).execute()

@@ -7,14 +7,17 @@
   pero no emite.
 - Modo de emisión (decisión 017): manual, automática solo para clientes elegidos o para todos.
   Lo elige A3 en Facturación; lo guarda `emision_ajustes_db`.
+- Cobrado contraentrega (decisión 021): lo marca quien gestiona Facturación (administración);
+  el motorizado no hace nada nuevo. Con la factura emitida, el pago entra solo en Alegra.
 El permiso por perfil de las rutas lo controla `app/access.py` antes de llegar acá.
 """
 import logging
+import re
 import uuid
 
 from flask import Blueprint, flash, jsonify, redirect, request, url_for
 
-from app import access, emision, pagos
+from app import access, emision, pago_alegra, pagos
 from app import permissions as P
 from app.services import audit_db, db, emision_ajustes_db, pagos_db
 
@@ -98,3 +101,69 @@ def emision_ajustes():
             log.exception("emision_ajustes: no se pudo guardar")
             flash("No se pudo guardar. Intenta de nuevo en un momento.", "emision_error")
     return redirect(url_for("dashboard.billing_page") + "#emision")
+
+
+_SOLO_FACTURACION = "Marcar cobrado es de quien gestiona Facturación."
+
+
+def _monto(valor) -> int:
+    """Pesos, sin centavos: «$120.000», «120,000» y «120000» valen lo mismo."""
+    return int(re.sub(r"\D", "", str(valor or ""))[:12] or 0)
+
+
+@dashboard_cobro.post("/api/dashboard/pedido-cobrado")
+@_login_required
+def pedido_cobrado():
+    """Administración marca cobrado un pedido contraentrega: cuánto, quién y cuándo."""
+    if not P.puede(access.perfil_actual(), "facturacion", P.GESTION):
+        return jsonify({"error": _SOLO_FACTURACION}), 403
+    pedido = _pedido()
+    if not pedido:
+        return jsonify({"error": "El pedido no existe"}), 404
+    if str(pedido.get("payment_method") or "").lower() != "contraentrega":
+        return jsonify({"error": "Solo se marcan cobrados los pedidos contraentrega: el pago en línea lo confirma Wompi."}), 409
+    if pedido.get("status") == "abierto":
+        return jsonify({"error": "El pedido sigue abierto: ciérralo primero."}), 409
+    if pedido.get("cobrado_at"):
+        return jsonify({"error": "Ese pedido ya está marcado cobrado."}), 409
+    monto = _monto((request.get_json(silent=True) or {}).get("monto"))
+    if monto == 0:
+        monto = sum(int(p.get("total_estimated") or 0) for p in db.get_pedido_profiles(pedido["id"]))
+    if monto <= 0 or monto > 100_000_000:
+        return jsonify({"error": "Escribe cuánto se cobró (el pedido no tiene valor calculado)."}), 400
+    usuario = audit_db.usuario_actual()
+    try:
+        marcado = pagos_db.marcar_cobrado(pedido["id"], monto, usuario)
+    except Exception:  # noqa: BLE001
+        log.exception("cobro: no se pudo marcar cobrado el pedido %s", pedido.get("id"))
+        return jsonify({"error": "No se pudo guardar el cobro"}), 503
+    if not marcado:
+        return jsonify({"error": "Ese pedido ya está marcado cobrado."}), 409
+    audit_db.registrar("pedido", pedido["id"], "cobrado", {"monto": monto})
+    pago_alegra.programar(pedido["id"])  # si la factura ya está emitida, el pago entra en Alegra
+    return jsonify({"ok": True, "monto": monto, "por": usuario})
+
+
+@dashboard_cobro.post("/api/dashboard/pedido-cobrado-deshacer")
+@_login_required
+def pedido_cobrado_deshacer():
+    """Para un error de dedo, mientras el pago no entró en Alegra; después se anula allá."""
+    if not P.puede(access.perfil_actual(), "facturacion", P.GESTION):
+        return jsonify({"error": _SOLO_FACTURACION}), 403
+    pedido = _pedido()
+    if not pedido:
+        return jsonify({"error": "El pedido no existe"}), 404
+    if not pedido.get("cobrado_at"):
+        return jsonify({"error": "Ese pedido no está marcado cobrado."}), 409
+    en_alegra = jsonify({"error": "El pago ya entró en Alegra: se corrige allá, anulando el pago."}), 409
+    if pedido.get("cobro_alegra_id"):
+        return en_alegra
+    try:
+        deshecho = pagos_db.deshacer_cobrado(pedido["id"])
+    except Exception:  # noqa: BLE001
+        log.exception("cobro: no se pudo deshacer el cobro del pedido %s", pedido.get("id"))
+        return jsonify({"error": "No se pudo deshacer"}), 503
+    if not deshecho:
+        return en_alegra
+    audit_db.registrar("pedido", pedido["id"], "cobrado_deshecho", {"monto": pedido.get("cobrado_monto")})
+    return jsonify({"ok": True})

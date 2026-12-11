@@ -38,6 +38,15 @@ def _pago(pedido: dict, pago: dict | None) -> dict | None:
     return None
 
 
+def _cobro_efectivo(pedido: dict) -> dict | None:
+    """El cobro contraentrega que marca administración (decisión 021), o None si no aplica."""
+    if str(pedido.get("payment_method") or "").lower() != "contraentrega" or pedido.get("status") == "abierto":
+        return None
+    return {"cobrado": bool(pedido.get("cobrado_at")), "monto": int(pedido.get("cobrado_monto") or 0),
+            "por": pedido.get("cobrado_por") or "", "cuando": pedido.get("cobrado_at"),
+            "en_alegra": bool(pedido.get("cobro_alegra_id"))}
+
+
 def es_recogida(fila: dict) -> bool:
     return (fila.get("service_area") or "route_scheduling") == "route_scheduling"
 
@@ -73,6 +82,7 @@ def agrupar(pedidos: list[dict], filas: list[dict], pagos: dict | None = None,
         pedido["canal"] = CANALES.get(pedido.get("entry_channel") or "", "Chat")
         pedido["estado"] = ESTADOS.get(pedido.get("status"), pedido.get("status") or "-")
         pedido["pago"] = _pago(pedido, (pagos or {}).get(pedido.get("id")))
+        pedido["cobro"] = _cobro_efectivo(pedido)
         factura = (facturas or {}).get(str(pedido.get("alegra_invoice_id") or "")) or {}
         pedido["emitida"] = bool(factura.get("is_stamped") or factura.get("status") in FACTURA_EMITIDA)
         pedido["factura_numero"] = factura.get("number") if pedido["emitida"] else None

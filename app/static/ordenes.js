@@ -75,6 +75,27 @@
       .catch(function (err) { emitir.disabled = false; banderaPedido(emitir.dataset.pedidoEmitir, err.message, true); });
   });
 
+  // Cobro contraentrega (decisión 021): lo marca administración; el motorizado no hace nada nuevo.
+  document.addEventListener("click", function (e) {
+    var marcar = e.target.closest("[data-cobro-marcar]");
+    var deshacer = e.target.closest("[data-cobro-deshacer]");
+    var boton = marcar || deshacer;
+    if (!boton) return;
+    var id = marcar ? marcar.dataset.cobroMarcar : deshacer.dataset.cobroDeshacer;
+    var cuerpo = { pedido_id: id };
+    if (marcar) {
+      var caja = document.querySelector('[data-cobro-monto="' + id + '"]');
+      cuerpo.monto = caja ? caja.value : "";
+      var cuanto = cuerpo.monto ? "$" + cuerpo.monto : "el total del pedido";
+      if (!window.confirm("¿Marcar cobrado el pedido " + marcar.dataset.pedidoNumero + " de " + marcar.dataset.pedidoCliente + " por " + cuanto + "?")) return;
+    } else if (!window.confirm("¿Deshacer la marca de cobrado?")) return;
+    boton.disabled = true;
+    banderaPedido(id, marcar ? "Guardando…" : "Deshaciendo…", false);
+    enviar(marcar ? "/api/dashboard/pedido-cobrado" : "/api/dashboard/pedido-cobrado-deshacer", cuerpo)
+      .then(function () { banderaPedido(id, marcar ? "Cobrado" : "Deshecho", false); setTimeout(function () { window.location.reload(); }, 800); })
+      .catch(function (err) { boton.disabled = false; banderaPedido(id, err.message, true); });
+  });
+
   document.addEventListener("click", function (e) {
     var ver = e.target.closest("[data-orden-lineas]");
     if (ver) {

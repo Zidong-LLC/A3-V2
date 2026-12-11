@@ -97,6 +97,8 @@ _ENDPOINTS = {
     "dashboard_cobro.pedido_pago_link": ("pedidos", "facturacion"),
     "dashboard_cobro.pedido_emitir": ("facturacion",),  # emitir a la DIAN: solo Facturación
     "dashboard_cobro.emision_ajustes": ("facturacion",),  # modo de emisión (decisión 017): gestión
+    "dashboard_cobro.pedido_cobrado": ("facturacion",),  # cobro contraentrega (decisión 021)
+    "dashboard_cobro.pedido_cobrado_deshacer": ("facturacion",),
 }
 
 # Rutas para cualquier persona con sesión (o sin ella, el login).

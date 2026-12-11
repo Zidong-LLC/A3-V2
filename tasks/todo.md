@@ -2285,11 +2285,15 @@ asignar motorizado a un lugar que no es localidad de Bogotá ni municipio cargad
 - [ ] Commit local; push y deploy con OK del usuario
 
 ### C. «Cobrado» de contraentrega por administración — APROBADA (11/12, hoja de aprobación)
-- [ ] Botón «Marcar cobrado» en el encabezado de los pedidos contraentrega (quien gestiona Facturación);
-      guarda monto, quién y cuándo (migración 043: columnas en `pedidos`)
-- [ ] Factura emitida + cuenta de caja en Alegra (`ALEGRA_CUENTA_EFECTIVO`, la confirma A3) → registra el
-      pago en Alegra como el de Wompi; si todavía es borrador, lo registra al emitirse
-- [ ] El motorizado no hace nada nuevo
+- [x] «Marcar cobrado» en el encabezado de los pedidos contraentrega (solo quien gestiona Facturación;
+      monto vacío = total del pedido); guarda monto, quién y cuándo. «Deshacer» mientras no entró en Alegra
+- [x] Migración 043 aplicada en Supabase (11/12): 4 columnas nulas en `pedidos`, verificadas
+- [x] Factura emitida + `ALEGRA_CUENTA_EFECTIVO` → pago `cash` en Alegra (mismo mecanismo que Wompi);
+      borrador → entra al emitirse. Decisión 021; 20 tests; suite 2501 passed
+- [x] El motorizado no hace nada nuevo
+- [ ] A3: decir la cuenta de efectivo de Alegra (hay Caja general, Caja chica y 10 «Efectivo POS»; sus
+      pagos en efectivo de hoy están repartidos entre terminales). Sin ella, la marca queda solo acá
+- [ ] Commit local; push y deploy con OK del usuario
 
 ### D. Factura automática — necesita OK explícito (decisiones 016 y 017)
 - El borrador ya se crea solo en cada pedido (24 de 24 en 90 días). Falta emitir: `ALEGRA_EMISSION_ENABLED`
