@@ -955,3 +955,14 @@ motorizado.
 - Regla: antes de poner un número en una propuesta, medirlo con el mismo código y los mismos datos que va a
   usar la implementación. Si al implementar el número cambia, decírselo al usuario con las dos cifras y
   elegir la opción que respeta lo prometido (acá: acertar antes que cubrir).
+
+## 2026-12-11 — Un «antes y después» para el cliente no muestra el antes como falla
+- Armé el antes/después con el «antes» al 9/11 y frases como «cada pago se confirmaba a mano», «el PDF no
+  quedaba atado y el cliente no recibía aviso», más cifras de problemas (22 de 30 en «Asignada», 167 sin
+  emparejar, 493 invisibles). El usuario: eso lo deja mal frente a A3 y además no era así como A3 conocía la
+  plataforma (Wompi y el envío del PDF por chat ya existían).
+- Regla: en un documento para el cliente, el «antes» es la plataforma tal como el cliente la conocía hasta la
+  actualización, descrito en neutro («lo hace el equipo»), sin cifras de problemas ni culpas. El «después»
+  cuenta lo que se agregó. Pocas palabras: estado por paso y una etiqueta corta con lo nuevo. Si algo
+  depende de una configuración de A3, una nota al pie neutra, no un reproche. Ante la duda sobre cómo era
+  un paso, no afirmarlo.
