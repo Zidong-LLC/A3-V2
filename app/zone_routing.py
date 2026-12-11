@@ -27,7 +27,23 @@ def sugerencia_por_ciudad(city: str | None) -> dict:
     sugerencia = territory.suggest_zone_for_location(neighborhood=partes[0], locality=localidad)
     if sugerencia.get("match_type") == "none":
         sugerencia = territory.suggest_zone_for_location(locality=partes[-1])
+    if sugerencia.get("match_type") == "none":
+        sugerencia = _localidad_dentro(city)
     return sugerencia
+
+
+_LOCALIDADES = sorted({(codigo, nombre) for filas in territory.ZONE_LOCALITIES.values()
+                       for codigo, nombre, _ in filas}, key=lambda par: -len(par[0]))
+
+
+def _localidad_dentro(texto: str | None) -> dict:
+    """La localidad escrita como palabra dentro de la ciudad: «Bosa Laureles», «Roma Kennedy»
+    (decisión 020). «Santa Fe de Bogotá» es Bogotá, no la localidad Santa Fe."""
+    clave = f"_{territory.normalize_key(texto).replace('santa_fe_de_bogota', 'bogota')}_"
+    for codigo, nombre in _LOCALIDADES:
+        if f"_{codigo}_" in clave:
+            return territory.suggest_zone_for_location(locality=nombre)
+    return {"match_type": "none"}
 
 
 def _courier_id_from_coverage(locality_code: str | None, coverage_rows: list[dict]) -> str | None:

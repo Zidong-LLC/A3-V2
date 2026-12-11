@@ -61,7 +61,7 @@
   });
 
   document.querySelectorAll('.locality-assignment-select').forEach((select) => {
-    select.addEventListener('change', async () => { const flag = select.parentElement.querySelector('.save-flag'); try { await postJsonSafe('/api/dashboard/courier-locality-assignment', {locality_code: select.dataset.localityCode, courier_id: select.value}); if (flag) flag.textContent = 'Guardado'; } catch (err) { if (flag) flag.textContent = err.message; } });
+    select.addEventListener('change', async () => { const flag = select.parentElement.querySelector('.save-flag'); try { await postJsonSafe('/api/dashboard/courier-locality-assignment', {locality_code: select.dataset.localityCode, locality_name: select.dataset.localityName, courier_id: select.value}); if (flag) flag.textContent = 'Guardado'; } catch (err) { if (flag) flag.textContent = err.message; } });
   });
 
   function mountClientDeleteActions() {

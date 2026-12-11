@@ -23,7 +23,7 @@ from app.config import (
     DISCOUNT_TIERS,
 )
 from app import billing_charts, client_filters, emision, estados, facturar_pedido, facturas_panel, orden_manual, panel_laboratorio, pedido_directo, pedidos_vista
-from app import access, municipios
+from app import access, cobertura_abierta, municipios
 from app import permissions as P
 from app.services import audit_db, db, alegra, emision_ajustes_db, estados_db, maestros_db, pagos_db
 from app import anarvet_sync, dashboard_metrics, orders, pricing, rules, territory, billing, zone_routing
@@ -841,6 +841,28 @@ def _agregar_municipios(clients, coverage_by_code, courier_index, localities_by_
             })
 
 
+def _agregar_lugares_nuevos(nuevos, coverage_by_code, courier_index, localities_by_courier, clients_by_courier,
+                            localities_rows, clientes_por_zona) -> None:
+    """Lugares que no son Bogotá ni un municipio cargado (Pitalito, otro país): fila propia
+    «Lugar nuevo» (decisión 020). Al elegirle motorizado se crea el municipio y los pedidos
+    siguientes de ahí salen solos. Antes esos clientes no aparecían en ningún lado."""
+    for code, lugar in sorted(nuevos.items(), key=lambda par: _normalize_lookup_key(par[1]["name"])):
+        courier_id = str((coverage_by_code.get(code) or {}).get("courier_id") or "").strip()
+        cantidad = len(lugar["clientes"])
+        if courier_id:
+            localities_by_courier.setdefault(courier_id, []).append(lugar["name"])
+            clients_by_courier[courier_id] += cantidad
+        clientes_por_zona.setdefault(code, []).extend(lugar["clientes"])
+        localities_rows.append({
+            "locality_code": code, "locality_name": lugar["name"], "es_municipio": True, "es_nuevo": True,
+            "parece_barrio": lugar.get("parece_barrio"),
+            "clients_count": cantidad, "coverage_state": "assigned" if courier_id else "pending",
+            "assigned_courier_id": courier_id,
+            "assigned_courier_name": courier_index.get(courier_id, {}).get("name") or "Sin asignar",
+            "zone_number": None, "barrios_count": 0, "is_assigned": bool(courier_id),
+        })
+
+
 def _alerta_cobertura(localities_rows: list[dict], clientes_por_zona: dict[str, list[dict]]) -> dict:
     """«Cobertura pendiente» con nombre y apellido: qué zonas no tienen motorizado y qué
     clientes activos de ahí tampoco tienen uno propio, cada uno con enlace a su ficha. Antes
@@ -942,6 +964,7 @@ def _build_motorizados_context(clients: list[dict]) -> dict:
     clients_by_locality = Counter()
     clientes_por_zona: dict[str, list[dict]] = {}  # para que la alerta diga QUIÉNES son
     municipios_activos = [m for m in (leido["municipios"] or []) if m.get("is_active", True)]
+    sin_ubicar, ubicados = [], []  # cobertura abierta (decisión 020): nadie queda afuera
     for client in clients:
         # Igual que el bot: el municipio escrito en «ciudad» manda sobre un barrio homónimo de
         # Bogotá en la dirección; sin esto 30 clientes contaban en los dos lados.
@@ -951,6 +974,10 @@ def _build_motorizados_context(clients: list[dict]) -> dict:
         if locality:
             clients_by_locality[locality["code"]] += 1
             clientes_por_zona.setdefault(locality["code"], []).append(client)
+            ubicados.append((client, locality["code"]))
+        elif not municipios.coincide(client.get("address"), municipios_activos):
+            sin_ubicar.append(client)
+    abierta = cobertura_abierta.repartir(sin_ubicar, ubicados)
 
     localities_rows = []
     coverage_map_points = []
@@ -972,6 +999,7 @@ def _build_motorizados_context(clients: list[dict]) -> dict:
             "locality_code": code,
             "locality_name": locality["name"],
             "clients_count": clients_count,
+            "clients_aprox": len(abierta["aproximados"].get(code, [])),
             "coverage_state": "assigned" if row else "territorial" if courier_id else "pending",
             "assigned_courier_id": courier_id,
             "assigned_courier_name": courier_name,
@@ -995,6 +1023,8 @@ def _build_motorizados_context(clients: list[dict]) -> dict:
     _agregar_municipios(clients, coverage_by_code, courier_index, localities_by_courier, clients_by_courier,
                         localities_rows, coverage_map_points, municipios_leidos=leido["municipios"],
                         clientes_por_zona=clientes_por_zona)
+    _agregar_lugares_nuevos(abierta["nuevos"], coverage_by_code, courier_index, localities_by_courier,
+                            clients_by_courier, localities_rows, clientes_por_zona)
 
     couriers_rows = []
     for courier in couriers_options:
@@ -1048,6 +1078,8 @@ def _build_motorizados_context(clients: list[dict]) -> dict:
             "busiest_courier_clients": busiest.get("clients_count_from_coverage") or 0,
         },
         "motorizados_alerts": alerts,
+        "cobertura_abierta": {"sin_zona": len(abierta["sin_zona"]),
+                              "aproximados": sum(len(v) for v in abierta["aproximados"].values())},
         # Quién quedó en alguna zona (localidad o municipio): el resto aparece en Clientes con
         # el filtro «Sin zona» para que A3 complete la localidad o el barrio (ERR-193).
         "clientes_ubicados": sorted({str(c.get("id")) for zona in clientes_por_zona.values() for c in zona}),
@@ -2289,6 +2321,18 @@ def create_courier_endpoint():
     return jsonify({"ok": True, "courier": creado})
 
 
+def _crear_lugar_nuevo(locality_code: str, nombre, courier_id: str) -> dict | None:
+    """Un lugar nuevo de la cobertura (decisión 020) se vuelve municipio al elegirle motorizado:
+    así el bot lo reconoce en los pedidos siguientes. Solo si el código es el de ese nombre."""
+    nombre = " ".join(str(nombre or "").split())[:60]
+    if not courier_id or len(nombre) < 2 or municipios.codigo(nombre) != locality_code:
+        return None
+    fila = _safe_fetch(lambda: maestros_db.guardar_municipio(locality_code, nombre, *municipios.coordenadas(nombre)), None)
+    if fila:
+        audit_db.registrar("courier", "", "update", {"municipio": nombre, "activo": True, "origen": "lugar nuevo"})
+    return fila
+
+
 @dashboard.post("/api/dashboard/courier-locality-assignment")
 @_login_required
 def update_courier_locality_assignment():
@@ -2298,6 +2342,8 @@ def update_courier_locality_assignment():
     if municipios.es_municipio(locality_code):
         municipio = next((m for m in _safe_fetch(lambda: maestros_db.list_municipios(), [])
                           if m["code"] == locality_code), None)
+        if not municipio:
+            municipio = _crear_lugar_nuevo(locality_code, payload.get("locality_name"), courier_id)
         if not municipio:
             return jsonify({"error": "Unsupported locality_code"}), 400
         locality_name = municipio["name"]

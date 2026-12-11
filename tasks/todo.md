@@ -2265,22 +2265,26 @@ WhatsApp queda del lado de A3 (plantillas de Meta).
 - [x] Tests + suite completa; commit local. 9 tests nuevos (`tests/test_emparejamiento_automatico.py`);
       suite 2450 passed. Simulado contra la base real sin escribir: de 167 pendientes, 121 se emparejan solos
       en la primera corrida, 3 ambiguos y 43 sin ficha quedan para A3. Decisión 019
-- [ ] Push + deploy (esperando OK del usuario)
+- [x] Push + deploy (OK del usuario en la hoja de aprobación, 11/12): 93b2259 vivo en Render 11/12 ~09:25
+      Bogotá (14:25 UTC), /health 200. Verificar el primer emparejamiento tras el cron de las 10:00 Bogotá (15:00 UTC)
 
-### B. Cobertura abierta: todo cliente con zona — PROPUESTA, esperando OK
+### B. Cobertura abierta: todo cliente con zona — APROBADA (11/12, hoja de aprobación); 2b sin marcar → No
+Re-medido con la pantalla real: Cobertura no muestra 493 de 887 (361 activos): 472 «Bogotá» o vacía, el resto
+barrios escritos en «ciudad» y lugares nuevos (Pitalito, La Mesa, Chocontá, Charalá).
 Medido el 11/12: 537 de 887 clientes (403 activos) no caen en ninguna zona y no aparecen en Cobertura, y
 asignar motorizado a un lugar que no es localidad de Bogotá ni municipio cargado devuelve 400.
-- [ ] Ninguna regla de zona rechaza ni esconde: fila «Sin zona reconocida» con sus clientes
-- [ ] Reconocer más con datos de A3: zona «7.0» (44 clientes) = zona 7; localidad dentro de la ciudad
-      («Bosa Laureles» → Bosa). Estos sí asignan motorizado solos, como hoy
-- [ ] Lugar nuevo (ciudad que no es Bogotá ni municipio cargado: Pitalito, otra ciudad, otro país) → fila
-      propia «Sin asignar»; al elegirle motorizado se crea solo el municipio y queda la cobertura
-- [ ] Dirección de Bogotá solo con nomenclatura (~500): localidad aproximada por los clientes vecinos ya
-      ubicados (medido: 85-90 % con confianza media o alta); se muestra como aproximada y NO asigna motorizado
-      sola: el primero lo elige A3 y queda guardado
-- [ ] Se calcula al armar la pantalla: sin escribir en las fichas de los clientes y sin migración
+- [x] Ninguna regla de zona rechaza ni esconde: fila «Sin zona reconocida» (285) con enlace a Clientes «Sin zona»
+- [x] Zona «7.0» = zona 7 y localidad dentro de la ciudad («Bosa Laureles» → Bosa), también para el bot.
+      Medido: el bot resuelve 109 de 416 activos sin motorizado (antes 107): la ganancia es de visibilidad
+- [x] Lugar nuevo → fila propia; al elegirle motorizado se crea el municipio (18 lugares, 19 clientes; 5
+      parecen barrios de Bogotá y lo dicen: «¿Barrio de Bogotá?»)
+- [x] Localidad aproximada por vecinos («+N aprox.», 187 clientes), sin asignar motorizado (2b = No).
+      Re-medido: 4 de 5 vecinos → acierta 83 % (no 85-90 % como decía la hoja); 3 de 5 → 68 %
+- [x] Sin escribir en las fichas y sin migración. Decisión 020; 29 tests; suite 2479 passed; pantalla
+      renderizada contra la base real (solo GET)
+- [ ] Commit local; push y deploy con OK del usuario
 
-### C. «Cobrado» de contraentrega por administración — PROPUESTA, esperando OK
+### C. «Cobrado» de contraentrega por administración — APROBADA (11/12, hoja de aprobación)
 - [ ] Botón «Marcar cobrado» en el encabezado de los pedidos contraentrega (quien gestiona Facturación);
       guarda monto, quién y cuándo (migración 043: columnas en `pedidos`)
 - [ ] Factura emitida + cuenta de caja en Alegra (`ALEGRA_CUENTA_EFECTIVO`, la confirma A3) → registra el
@@ -2290,7 +2294,8 @@ asignar motorizado a un lugar que no es localidad de Bogotá ni municipio cargad
 ### D. Factura automática — necesita OK explícito (decisiones 016 y 017)
 - El borrador ya se crea solo en cada pedido (24 de 24 en 90 días). Falta emitir: `ALEGRA_EMISSION_ENABLED`
   apagado en Render y modo «manual» en la base
-- [ ] OK del usuario para encender la variable
+- [x] OK del usuario (11/12, hoja de aprobación y chat): `ALEGRA_EMISSION_ENABLED=true` en Render, desplegado
+      con 93b2259. Modo sigue «manual» (leído en la base): nada se emite solo, solo el botón
 - [ ] Primera emisión acompañada (A3 emite una factura real con el botón); después A3 pasa a «algunos
       clientes» y a «todos»
 

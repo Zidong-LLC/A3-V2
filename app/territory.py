@@ -183,7 +183,8 @@ def suggest_zone_for_location(
             row = max(locality_rows, key=lambda item: item["barrios_count"])
             return {**row, "courier_name": ZONE_COURIERS[row["zone_number"]], "match_type": "locality", "confidence": "medium"}
 
-    zone_key = normalize_key(zone)
+    # «7.0»: la zona vino de una planilla como número decimal (44 clientes; decisión 020).
+    zone_key = re.sub(r"_0+$", "", normalize_key(zone))
     if zone_key.isdigit() and int(zone_key) in ZONE_COURIERS:
         zone_number = int(zone_key)
         return {"zone_number": zone_number, "courier_name": ZONE_COURIERS[zone_number], "match_type": "zone", "confidence": "medium"}
