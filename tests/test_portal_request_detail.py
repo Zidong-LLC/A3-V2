@@ -19,7 +19,7 @@ def test_progress_marks_previous_steps_as_done_and_current_as_current():
 
     done = [s["key"] for s in progress if s["done"]]
     current = [s["key"] for s in progress if s["current"]]
-    assert done == ["received", "assigned", "on_route"]
+    assert done == ["assigned"]  # decisión 018: cinco etapas, sin «Recibida» ni «En ruta»
     assert current == ["picked_up"]
     # Lo que viene después no se marca todavía.
     assert all(not s["done"] and not s["current"] for s in progress if s["key"] == "sent")

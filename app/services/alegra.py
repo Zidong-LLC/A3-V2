@@ -217,6 +217,14 @@ def get_invoice(invoice_id: int | str) -> dict:
     return result if isinstance(result, dict) else {}
 
 
+def create_payment(cuerpo: dict) -> dict:
+    """Registra un pago recibido contra una factura (POST /payments, documentación de Alegra:
+    date, bankAccount{id}, paymentMethod, type, client{id}, invoices[{id, amount}]).
+    Solo lo llama `app/pago_alegra.py` (decisión 018)."""
+    respuesta = _request("POST", "/payments", cuerpo)
+    return respuesta if isinstance(respuesta, dict) else {}
+
+
 def stamp_invoice(invoice_id: int | str) -> str:
     """EMITE ante la DIAN una factura que ya existe (borrador o abierta). Devuelve el mensaje
     de Alegra; AlegraError con el motivo si no la emitió. Es el único punto del código que

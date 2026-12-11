@@ -422,7 +422,8 @@ def test_dashboard_context_groups_samples_by_process_status(monkeypatch):
 
         context = build_dashboard_context()
 
-    received_lane = next(lane for lane in context["sample_process_lanes"] if lane["status_key"] == "received_lab")
+    # decisión 018: «received_lab» ya no es un carril propio; cae en «En laboratorio».
+    received_lane = next(lane for lane in context["sample_process_lanes"] if lane["status_key"] == "in_lab")
     assert received_lane["count"] == 1
     card = received_lane["cards"][0]
     assert card["client_name"] == "Clinica Norte"
@@ -969,7 +970,7 @@ def test_request_status_endpoint_updates_request(monkeypatch):
         response = client.post("/api/dashboard/request-status", json={"request_id": "req-1", "status": "assigned"})
 
     assert response.status_code == 200
-    assert response.get_json()["status_label"] == "Asignada"
+    assert response.get_json()["status_label"] == "Programada"  # decisión 018
     update_request.assert_called_once_with("req-1", {"status": "assigned"})
     assert create_event.call_args.args[1] == "dashboard_status_update"
 

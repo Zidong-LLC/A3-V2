@@ -15,9 +15,9 @@ from flask import (
 
 from datetime import datetime, timedelta
 
-from app import informe_pdf
+from app import avisos_cliente, estados, informe_pdf, vincular_resultado
 from app.config import ANARVET_ENABLED, APP_TIMEZONE
-from app.services import chatwoot, db, portal_db, storage, telegram
+from app.services import db, estados_db, portal_db, storage
 from app.services.db import find_clients_by_tax_id, get_client_by_id
 
 dashboard_results = Blueprint("dashboard_results", __name__)
@@ -98,20 +98,11 @@ def _field(name: str, index: int) -> str:
     return (request.form.get(f"{name}_{index}") or request.form.get(name) or "").strip()
 
 
-def _avisar_por_chat(client_id: str, aviso: str) -> None:
-    """Le escribe a la veterinaria por su chat confiable, si tiene. Nunca frena la carga."""
-    try:
-        vinculo = portal_db.chat_for_client(client_id)
-        if vinculo:
-            chat_id, canal = vinculo
-            # El transporte según el canal de la sesión: whatsapp y chatwoot-web viajan
-            # ambos por Chatwoot (tapón #2 de WhatsApp — antes solo avisaba a Telegram).
-            if canal == "telegram":
-                telegram.send_message(chat_id, aviso)
-            else:
-                chatwoot.send_message(chat_id, aviso)
-    except Exception:
-        current_app.logger.warning("No se pudo avisar por chat al cliente %s", client_id, exc_info=True)
+def _avisar_por_chat(client_id: str, aviso: str, detalle: str) -> None:
+    """Le escribe a la veterinaria por su chat confiable, si tiene. Nunca frena la carga. Por
+    WhatsApp, fuera de las 24 h, usa la plantilla `resultado_disponible` (decisión 018):
+    antes ese aviso no le llegaba a quien no había escrito ese día."""
+    avisos_cliente.por_chat(client_id, aviso, "resultado_disponible", [detalle])
 
 
 def _publish_and_notify(result: dict, avisar_por_chat: bool = True) -> None:
@@ -120,15 +111,23 @@ def _publish_and_notify(result: dict, avisar_por_chat: bool = True) -> None:
     updated = portal_db.publish_lab_result(result["id"])
     if not updated:
         return
+    if result.get("request_id"):  # decisión 018: la orden pasa sola a «Resultado enviado»
+        try:
+            orden = estados_db.orden(result["request_id"])
+        except Exception:  # noqa: BLE001 — publicar no se frena por la etapa
+            current_app.logger.warning("No se pudo leer la orden %s del resultado", result["request_id"])
+            orden = None
+        if orden:
+            estados.avanzar(orden, "sent", "resultado publicado", {"result_id": str(result["id"])})
     title = f"Resultado disponible: {result.get('patient_name') or 'paciente'}"
     body = f"Orden {result.get('order_number') or 'sin número'} — {result.get('exam_name') or 'análisis'}"
     portal_db.insert_notification(
         result["client_id"], "result_published", title, body, result_id=result["id"]
     )
     if avisar_por_chat:
-        _avisar_por_chat(result["client_id"], (
-            f"A3 Laboratorio: el resultado de {result.get('patient_name') or 'su paciente'}"
-            f" (orden {result.get('order_number') or 's/n'}) ya está disponible en el portal."))
+        detalle = (f"el resultado de {result.get('patient_name') or 'su paciente'}"
+                   f" (orden {result.get('order_number') or 's/n'})")
+        _avisar_por_chat(result["client_id"], f"A3 Laboratorio: {detalle} ya está disponible en el portal.", detalle)
 
 
 ANARVET_PER_PAGE = 50
@@ -194,6 +193,10 @@ def _upload_one(file, index: int, tax_id: str, explicit_client: str) -> tuple[di
     client_id, req = _resolve_client(order_number, tax_id, explicit_client)
     if not client_id:
         return None, "No se encontró el cliente: verifique el número de orden o el NIT"
+    if not req and not order_number:  # decisión 018: se ata solo a su orden por el paciente
+        req = vincular_resultado.orden_para(client_id, _field("patient_name", index))
+        if req:
+            order_number = req.get("order_number") or ""
     if req and req.get("client_id") and req["client_id"] != client_id:
         return None, f"La orden {order_number} es de otra veterinaria: no se subió"
 
@@ -214,7 +217,7 @@ def _upload_one(file, index: int, tax_id: str, explicit_client: str) -> tuple[di
         "client_id": client_id,
         "request_id": req["id"] if req else None,
         "order_number": order_number or None,
-        "patient_name": _field("patient_name", index) or (req.get("patient_name") if req else None),
+        "patient_name": (req.get("patient_name") if req else None) or _field("patient_name", index),
         "owner_name": _field("owner_name", index) or (req.get("owner_name") if req else None),
         "exam_name": _field("exam_name", index) or (req.get("exam_type") if req else None),
         "pdf_path": pdf_path,
@@ -278,10 +281,9 @@ def avisar_lote():
         cantidad = 0
     if not client_id or not 0 < cantidad <= 5000 or not get_client_by_id(client_id):
         return jsonify({"error": "Datos del aviso inválidos"}), 400
-    _avisar_por_chat(client_id, (
-        "A3 Laboratorio: el resultado de su paciente ya está disponible en el portal."
-        if cantidad == 1 else
-        f"A3 Laboratorio: {cantidad} resultados nuevos ya están disponibles en el portal."))
+    detalle = "el resultado de su paciente" if cantidad == 1 else f"{cantidad} resultados nuevos"
+    _avisar_por_chat(client_id, f"A3 Laboratorio: {detalle} ya {'está disponible' if cantidad == 1 else 'están disponibles'} en el portal.",
+                     detalle)
     return jsonify({"ok": True})
 
 

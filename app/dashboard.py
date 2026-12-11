@@ -22,7 +22,7 @@ from app.config import (
     DASHBOARD_ADMIN_USER,
     DISCOUNT_TIERS,
 )
-from app import billing_charts, client_filters, emision, facturar_pedido, facturas_panel, orden_manual, panel_laboratorio, pedido_directo, pedidos_vista
+from app import billing_charts, client_filters, emision, estados, facturar_pedido, facturas_panel, orden_manual, panel_laboratorio, pedido_directo, pedidos_vista
 from app import access, municipios
 from app import permissions as P
 from app.services import audit_db, db, alegra, emision_ajustes_db, maestros_db, pagos_db
@@ -92,50 +92,35 @@ CLIENT_TYPE_OPTIONS = {"es_persona": "Es Persona", "empresa": "Empresa", "otro":
 VAT_REGIME_OPTIONS = {"no_responsable_iva": "No responsable de IVA", "responsable_iva": "Responsable de IVA"}
 REQUEST_PRIORITY_LABELS = {"normal": "Normal", "high": "Alta", "urgent": "Urgente"}
 REQUEST_PRIORITY_DB_MAP = {"normal": "normal", "high": "urgent", "urgent": "urgent"}
-REQUEST_STATUS_LABELS = {
-    "received": "Recibida",
-    "assigned": "Asignada",
-    "on_route": "En ruta",
-    "picked_up": "Retirada",
-    "in_lab": "En laboratorio",
-    "processed": "Procesada",
-    "sent": "Enviada",
-    "cancelled": "Cancelada",
-    "error_pending_assignment": "Sin motorizado",
-}
+# Una sola lista de etapas para toda la plataforma (decisión 018): vive en app/estados.py.
+REQUEST_STATUS_LABELS = estados.ETIQUETAS
 PAYMENT_METHOD_LABELS = {
     "contraentrega": "Contra entrega",
     "pago_linea": "Pago en línea",
 }
+# Muestras usa las MISMAS etapas que Pedidos (decisión 018): antes «recogida» desde acá dejaba
+# la orden en «En ruta» y desde el WhatsApp del mensajero en «Retirada».
 SAMPLE_STATUS_LABELS = {
-    "pending_pickup": "A retirar",
-    "picked_up": "Recogida y en camino",
-    "on_route": "Recogida y en camino",
-    "received_lab": "Recibida laboratorio",
-    "in_lab": "En analisis",
-    "processed": "Analizados resultados listos",
-    "ready_results": "Analizados resultados listos",
-    "sent": "Enviada",
+    "pending_pickup": estados.ETIQUETAS["assigned"],
+    "picked_up": estados.ETIQUETAS["picked_up"],
+    "on_route": estados.ETIQUETAS["picked_up"],
+    "received_lab": estados.ETIQUETAS["in_lab"],
+    "in_lab": estados.ETIQUETAS["in_lab"],
+    "processed": estados.ETIQUETAS["processed"],
+    "ready_results": estados.ETIQUETAS["processed"],
+    "sent": estados.ETIQUETAS["sent"],
 }
 SAMPLE_STATUS_DB_OPTIONS = {"pending_pickup", "picked_up", "on_route", "received_lab", "in_lab"}
 SAMPLE_STATUS_DB_FALLBACK = {"processed": "in_lab", "ready_results": "in_lab", "sent": "in_lab"}
-SAMPLE_STATUS_DROPDOWN = [
-    {"value": "pending_pickup", "label": "A retirar"},
-    {"value": "picked_up", "label": "Recogida y en camino"},
-    {"value": "received_lab", "label": "Recibida laboratorio"},
-    {"value": "in_lab", "label": "En analisis"},
-    {"value": "processed", "label": "Analizados resultados listos"},
-    {"value": "sent", "label": "Enviada"},
-]
-_DROPDOWN_STATUS_MAP = {"on_route": "picked_up", "ready_results": "processed"}
 SAMPLE_PROCESS_STAGES = [
-    ("pending_pickup", "A retirar"),
-    ("picked_up", "Recogida y en camino"),
-    ("received_lab", "Recibida laboratorio"),
-    ("in_lab", "En analisis"),
-    ("processed", "Analizados resultados listos"),
-    ("sent", "Enviada"),
+    ("pending_pickup", estados.ETIQUETAS["assigned"]),
+    ("picked_up", estados.ETIQUETAS["picked_up"]),
+    ("in_lab", estados.ETIQUETAS["in_lab"]),
+    ("processed", estados.ETIQUETAS["processed"]),
+    ("sent", estados.ETIQUETAS["sent"]),
 ]
+SAMPLE_STATUS_DROPDOWN = [{"value": v, "label": e} for v, e in SAMPLE_PROCESS_STAGES]
+_DROPDOWN_STATUS_MAP = {"on_route": "picked_up", "ready_results": "processed"}
 
 
 _login_required = access.login_requerido
@@ -247,7 +232,7 @@ def _empty_context(error: str | None = None) -> dict:
         "client_type_options": CLIENT_TYPE_OPTIONS,
         "vat_regime_options": VAT_REGIME_OPTIONS,
         "request_priority_options": [{"value": key, "label": value} for key, value in REQUEST_PRIORITY_LABELS.items()],
-        "request_status_options": [{"value": key, "label": value} for key, value in REQUEST_STATUS_LABELS.items()],
+        "request_status_options": estados.opciones_todas(),
         "sample_status_options": list(SAMPLE_STATUS_DROPDOWN),
         "sample_type_options": [],
         "sample_placeholder_rows": [],
@@ -664,6 +649,8 @@ def _build_sample_process_lanes(samples: list[dict], events: list[dict]) -> list
         lane_status = status
         if lane_status == "on_route":
             lane_status = "picked_up"
+        if lane_status == "received_lab":
+            lane_status = "in_lab"
         if lane_status == "ready_results":
             lane_status = "processed"
         cards_by_status.setdefault(lane_status, []).append(card)
@@ -1690,7 +1677,7 @@ def build_dashboard_context(billing_period: str = "auto") -> dict:
         "client_type_options": CLIENT_TYPE_OPTIONS,
         "vat_regime_options": VAT_REGIME_OPTIONS,
         "request_priority_options": [{"value": key, "label": value} for key, value in REQUEST_PRIORITY_LABELS.items()],
-        "request_status_options": [{"value": key, "label": value} for key, value in REQUEST_STATUS_LABELS.items()],
+        "request_status_options": estados.opciones_todas(),
         "sample_status_options": list(SAMPLE_STATUS_DROPDOWN),
         "sample_type_options": sorted({row.get("sample") or row.get("sample_type") for row in catalog if row.get("sample") or row.get("sample_type")}),
         "sample_placeholder_rows": [],
@@ -2064,7 +2051,9 @@ def api_anarvet_sync():
     except Exception as exc:
         return jsonify({"error": f"Sync falló: {exc}"}), 503
     status = 200 if not result["errors"] else 207
-    return jsonify({"ok": not result["errors"], **result}), status
+    from app import estados_anarvet  # decisión 018: igual que el cron, avanza las etapas
+
+    return jsonify({"ok": not result["errors"], **result, "etapas": estados_anarvet.aplicar()}), status
 
 
 @dashboard.get("/api/dashboard/anarvet/clients")
@@ -2910,8 +2899,8 @@ def update_sample_status():
     try:
         if is_order and order_request_id:
             request_status_map = {
-                "pending_pickup": "received",
-                "picked_up": "on_route",
+                "pending_pickup": "assigned",
+                "picked_up": "picked_up",
                 "received_lab": "in_lab",
                 "in_lab": "in_lab",
                 "processed": "processed",

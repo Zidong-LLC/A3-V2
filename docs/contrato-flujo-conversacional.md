@@ -54,6 +54,14 @@ fase_0_bienvenida → fase_1_clasificacion → fase_2_recogida_datos
 - **Estado:** pedido directo del usuario (2026-11-10): sin autorización de datos, ver y marcar
   recogida, el número de prueba de A3 queda como motorizado. ⏳ POR CONFIRMAR en la prueba real.
 
+### B00a · Botón «Recogí» del mensajero y avisos de etapa al cliente (decisión 018)
+- **Mensajero:** el aviso de asignación llega con el botón «Recogí A3-…»; cuando escribe, recibe su
+  lista y un botón por recogida pendiente (hasta 10). Tocarlo pasa la orden a «Recogida» por
+  `estados.avanzar` (historial con su nombre). Escribir el número sigue funcionando.
+- **Cliente:** al recogerse la muestra y al publicarse el resultado le llega un aviso al portal y a
+  su chat confiable (`app/avisos_cliente.py`); por WhatsApp fuera de 24 h, solo con plantilla.
+- **Estado:** OK del usuario (2026-12-11). ⏳ POR CONFIRMAR en la prueba real.
+
 ### B000 · Un asesor está atendiendo: el bot no habla (Chatwoot)
 - **Qué hace:** si la conversación de Chatwoot está **abierta**, **asignada a un asesor** y alguien de
   A3 la miró en las últimas 12 h (`ASESOR_ACTIVO_HORAS`), el bot no responde nada: ni autorización de

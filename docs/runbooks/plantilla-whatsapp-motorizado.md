@@ -25,7 +25,25 @@ tenga la plantilla APROBADA, los avisos empiezan a salir solos (no hay que tocar
      ```
    - Ejemplos que pide Meta: `A3-2026-040`, `Laboratorio Clínico Veterinario Lacliv`,
      `CR 2 8-56`, `27/11/2026`.
+   - **Botón (opcional, recomendado):** respuesta rápida «Ver mis recogidas». Al tocarlo, el
+     mensajero recibe su lista con un botón «Recogí A3-…» por cada recogida (decisión 018).
 3. Enviar a revisión. Meta suele aprobar las de Utilidad en minutos u horas.
+
+## Plantillas para avisarle al cliente (decisión 018)
+
+Mismo procedimiento, categoría **Utilidad**, idioma **Español**. Sin ellas, el aviso queda solo en
+el portal para quien no escribió en las últimas 24 horas.
+
+- **Nombre:** `muestra_recogida` · **Cuerpo:**
+  ```
+  A3 Laboratorio: recogimos la muestra de {{1}} (orden {{2}}). Te avisamos por acá cuando esté el resultado.
+  ```
+  Ejemplos: `Kira`, `A3-2026-050`.
+- **Nombre:** `resultado_disponible` · **Cuerpo:**
+  ```
+  A3 Laboratorio: {{1}} ya está disponible en el portal de A3.
+  ```
+  Ejemplos: `el resultado de Kira (orden A3-2026-050)` o `12 resultados nuevos`.
 4. En Chatwoot: Configuración → Bandejas → A3 WhatsApp → sincronizar plantillas (si no
    aparece sola).
 

@@ -105,7 +105,7 @@ def test_publish_notifies_and_sends_telegram():
          patch("app.dashboard_results.portal_db.insert_notification") as mock_notif, \
          patch("app.dashboard_results.portal_db.chat_for_client",
                return_value=("12345", "telegram")), \
-         patch("app.dashboard_results.telegram.send_message") as mock_tg:
+         patch("app.avisos_cliente.telegram.send_message") as mock_tg:
         response = client.post(f"/resultados/{RESULT_ID}/publicar")
     assert response.status_code == 302
     assert mock_notif.call_args[0][0] == CLIENT_A

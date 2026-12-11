@@ -12,16 +12,11 @@ de request_events.created_at, con los event_types que escriben estado
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
+from app import estados
+
 _STATUS_EVENT_TYPES = {"status_updated", "dashboard_status_update"}
 _TERMINAL_STATUSES = {"processed", "sent"}
-_STAGE_LABELS = {
-    "assigned": "Asignada",
-    "on_route": "En ruta",
-    "picked_up": "Recogida",
-    "in_lab": "En laboratorio",
-    "processed": "Procesada",
-    "sent": "Enviada",
-}
+_STAGE_LABELS = {clave: estados.ETIQUETAS[clave] for clave in estados.RECORRIDO}  # decisión 018
 
 
 def _parse_ts(value) -> datetime | None:

@@ -2092,7 +2092,7 @@ Preguntas para responderle a A3:
 - [x] Wompi desde el portal (queja de A3: había que copiar el link en otra ventana): ventanita «Pagar ahora
       con Wompi» al registrar la orden (abre en pestaña nueva; abrirla sola la bloquea el navegador),
       columna «Pago» en Solicitudes (Pagar / Pagado) y botón en Notificaciones. Verificado con datos reales
-      (Clara Patricia: P-2026-023 pendiente con botón, P-2026-020 pagado). 5 tests; suite 2339 passed
+      (veterinaria de prueba: P-2026-023 pendiente con botón, P-2026-020 pagado). 5 tests; suite 2339 passed
 - [x] Wompi en la base (25/11): 3 pagos aprobados el 17/11 (P-018, P-019 y P-020 por WhatsApp) → el primer
       pago real y el link saliendo solo por el chat quedan confirmados. 3 links sin pagar (P-021 a P-023)
 - [x] Push + deploy del portal junto con la pantalla (f5d806c, 25/11)
@@ -2149,6 +2149,53 @@ conclusiones y brechas B1-B6 fuera de este punto).
 - [ ] Más equipos en Chatwoot: hoy solo contabilidad y operaciones; A3 tiene que decir cuáles
 - [x] Tests: 25 nuevos; suite 2401 passed. Probado contra Chatwoot real en solo lectura (sin plantilla aún)
 - [x] Push + deploy (353608d live, 25/11)
+
+## Prueba del sistema y propuesta de automatización (2026-12-10) — EN CURSO (OK del usuario 11/12: «hacelo»)
+
+Documento: «A3 · Prueba del sistema y propuesta de automatización» (claude.ai, 10/12). Verificación en
+producción, solo lectura, del 10/11 al 10/12 (suite 2401 passed):
+- Funciona solo: entrada (30 órdenes), motorizado (27/30), espejo Anarvet (hoy 14:01; 09/12: 125 solicitudes,
+  68 veterinarias, todas cruzadas), borradores (24/24), Wompi (10 links, 5 aprobados), privacidad
+- Aviso al motorizado: 12 avisos fallaron en Chatwoot con «Template not found» → falta la plantilla de A3
+- «Recogí» del mensajero: construido y probado, nadie lo usó; 9 cambios de estado, todos a mano por admin;
+  22 de 30 órdenes quedaron en «Asignada»
+- Resultados: 9 PDF, 0 atados a una orden, 3 publicados. Anarvet nombra el PDF «solicitud + paciente»
+- Emisión: 0, interruptor apagado, modo Manual. Pago en Alegra: no existe (cuenta candidata: «Bancolombia
+  ahorros», id 3)
+- Hallazgos: Muestras marca «recogida» como «En ruta» y el mensajero como «Retirada»; todo aviso por WhatsApp
+  fuera de 24 h falla (también el de resultado listo)
+
+Prueba como usuario (11/12): evidencia en `docs/evidencia/prueba-2026-12-11/`; PDFs «Estado actual» y
+«Propuesta» en Descargas. Borrador de prueba 32496 en Alegra: la API no puede borrarlo (403), a mano.
+
+Plan de construcción (orden):
+- [x] 1. `app/estados.py`: etapas únicas (Programada, Recogida, En laboratorio, Resultado listo, Resultado
+      enviado) + `avanzar()` (solo hacia adelante, evento, aviso al cliente al recoger)
+- [x] 2. Etiquetas unificadas en dashboard, portal, métricas y Muestras (se arregla «En ruta» vs «Retirada»)
+- [x] 3. `app/estados_anarvet.py`: después de cada sync, cruza órdenes abiertas con la vista
+      `anarvet_informes_mat` (veterinaria + paciente + 10 días) y avanza Recogida/En laboratorio/Resultado listo
+- [x] 4. PDF atado solo a su orden por el paciente (nombre del archivo sin el número) y «Resultado enviado» al publicar
+- [x] 5. `app/avisos_cliente.py`: aviso al recoger y al publicar (portal + chat; plantillas de WhatsApp si están)
+- [x] 6. Botón «Recogí» para el mensajero: en el aviso y en su lista
+- [x] 7. `app/pago_alegra.py`: pago de Wompi registrado en Alegra contra la factura emitida (apagado sin cuenta)
+- [ ] 8. Tests, suite completa, push + deploy (OK dado), prueba como usuario de nuevo + documento «después»
+      Hecho hasta acá (11/12): 40 tests nuevos (`tests/test_etapas_automaticas.py`) + 11 actualizados;
+      suite 2441 passed. Cruce con Anarvet validado con 40 solicitudes reales (40/40). Decisión 018.
+      Pendiente de A3: plantillas `muestra_recogida` y `resultado_disponible` (runbook), cuenta de
+      Wompi en Alegra (`ALEGRA_CUENTA_WOMPI`), primera emisión
+
+Propuesta (sin migración: usa los estados que ya existen):
+- [ ] Etapas automáticas: Programada (assigned) → Recogida (picked_up: «Recogí» o aparición en Anarvet) →
+      En laboratorio (in_lab: solicitud en Anarvet) → Resultado listo (processed: fec_val) → Resultado
+      enviado (sent: PDF publicado). Cruce con Anarvet: veterinaria + paciente (+ propietario) + 7 días; si
+      hay más de una orden posible, no se mueve nada
+- [ ] El PDF se ata solo a su orden (paciente del nombre del archivo, veterinaria elegida, orden única)
+- [ ] Una sola lista de etapas para Pedidos, Agenda, Muestras, portal y métricas (módulo único)
+- [ ] Avisos al cliente al recoger y al publicar (portal + chat; WhatsApp con plantillas de A3)
+- [ ] Emisión automática: encender con «algunos clientes» y luego «todos» (OK explícito)
+- [ ] Pago de Wompi registrado en Alegra contra la factura emitida (cuenta a confirmar)
+- Decisiones pendientes del usuario: variante de etapas, etapas con aviso, modo de emisión, pago en Alegra y
+  cuenta, qué hacer con Muestras
 
 ## Cobro, emisión y errores menores (2026-11-16, OK del usuario)
 

@@ -81,4 +81,7 @@ def _emitir(pedido: dict, factura_id: str) -> dict:
         nueva = {}
     visible = (nueva.get("numberTemplate") or {}).get("fullNumber") or nueva.get("number") or factura_id
     log.info("emision: factura %s (pedido %s) emitida por %s", visible, numero, audit_db.usuario_actual())
+    from app import pago_alegra  # decisión 018: si ya estaba pagado en línea, el pago entra solo
+
+    pago_alegra.programar(pedido.get("id"))
     return {"ok": True, "numero": str(visible), "mensaje": mensaje}

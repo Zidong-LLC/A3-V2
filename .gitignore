@@ -41,3 +41,5 @@ data/veterinarias-sin-nit.*
 output/
 # Video de capacitación (7,5 MB): queda local, no en git
 capacitacion/video/*.mp4
+# Capturas de pruebas con datos reales de clientes: no van al repositorio
+docs/evidencia/

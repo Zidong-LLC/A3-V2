@@ -52,8 +52,9 @@ def test_con_la_ventana_abierta_va_un_mensaje_normal(mundo):
     mundo["courier"]["chatwoot_conversation_id"] = "5"
     mundo["pl"].puede_responder.return_value = True
     assert _avisar() is True
-    mundo["cw"].send_message.assert_called_once()
-    assert "Nueva recogida asignada" in mundo["cw"].send_message.call_args[0][1]
+    mundo["cw"].send_options.assert_called_once()  # con el botón «Recogí» (decisión 018)
+    assert "Nueva recogida asignada" in mundo["cw"].send_options.call_args[0][1]
+    assert mundo["cw"].send_options.call_args[0][2][0]["title"] == "Recogí A3-2026-040"
     mundo["pl"].enviar.assert_not_called()
 
 
@@ -61,7 +62,7 @@ def test_sin_plantilla_aprobada_todo_sigue_como_antes(mundo):
     mundo["pl"].plantilla_aprobada.return_value = None
     assert _avisar() is False  # sin vínculo: alguien le avisa a mano
     mundo["courier"]["chatwoot_conversation_id"] = "5"
-    assert _avisar() is True and mundo["cw"].send_message.called
+    assert _avisar() is True and mundo["cw"].send_options.called
     mundo["pl"].abrir_conversacion.assert_not_called()
 
 
@@ -81,7 +82,7 @@ def test_si_no_se_puede_consultar_la_plantilla_el_aviso_sale_como_antes(mundo):
     mundo["courier"]["chatwoot_conversation_id"] = "5"
     mundo["pl"].plantilla_aprobada.side_effect = RuntimeError("chatwoot lento")
     assert _avisar() is True
-    mundo["cw"].send_message.assert_called_once()
+    mundo["cw"].send_options.assert_called_once()
 
 
 def test_si_chatwoot_falla_la_asignacion_sigue(mundo):

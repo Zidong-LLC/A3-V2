@@ -76,7 +76,8 @@ def recogidas_pendientes(courier_id: str, fecha: str | None = None, zona: str | 
     """Recogidas sin recoger de un motorizado; con fecha, solo las de ese día; con zona,
     solo las de clientes de esa zona o municipio."""
     q = (_client.table("requests")
-         .select("id, client_id, order_number, scheduled_pickup_date, pickup_address, clients(clinic_name, zone, city)")
+         .select("id, client_id, order_number, status, patient_name, scheduled_pickup_date, pickup_address, "
+                 "clients(clinic_name, zone, city)")
          .eq("assigned_courier_id", courier_id).in_("status", list(PENDIENTES)))
     if fecha:
         q = q.eq("scheduled_pickup_date", fecha)

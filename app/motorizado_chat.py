@@ -14,10 +14,11 @@ recolección efectiva (decisión 015). No le avisa nada al cliente.
 """
 import logging
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
 from app.alerts import notify_error
 from app.config import APP_TIMEZONE
+from app import estados
 from app.services import chatwoot, db, maestros_db
 
 logger = logging.getLogger(__name__)
@@ -115,16 +116,26 @@ def mensaje_lista(nombre: str | None, pendientes: list[dict], hoy: date) -> str:
                       f"   {orden.get('pickup_address') or 'sin dirección'}{atraso}")
     if len(ordenadas) > MAX_LISTADAS:
         lineas.append(f"\n…y {len(ordenadas) - MAX_LISTADAS} más.")
-    lineas += ["", "Cuando recojas una, escríbeme su número (por ejemplo «13») y te pido confirmar.",
+    lineas += ["", "Cuando recojas una, tocala en la lista que te mando abajo (o escríbeme su número).",
                RECORDATORIO]
     return "\n".join(lineas)
 
 
 def _marcar(orden: dict, motorizado: dict) -> None:
-    db.update_request(orden["id"], {"status": "picked_up"})
-    db.create_request_event(orden["id"], "dashboard_status_update", {
-        "status": "picked_up", "status_label": "Retirada", "updated_by": motorizado.get("name"),
-        "source": "whatsapp_motorizado", "updated_at": datetime.now(timezone.utc).isoformat()})
+    """La orden pasa a «Recogida» por la misma puerta que las etapas automáticas (decisión 018):
+    queda en su historial y al cliente le llega el aviso de que recogimos su muestra."""
+    estados.avanzar({**orden, "status": orden.get("status") or "assigned"}, "picked_up",
+                    motorizado.get("name") or "motorizado", {"source": "whatsapp_motorizado"})
+
+
+def _botones_pendientes(conversation_id: str, pendientes: list[dict]) -> None:
+    """Un botón «Recogí A3-…» por recogida pendiente (hasta 10, lo que admite WhatsApp en una lista)."""
+    ordenadas = sorted(pendientes, key=lambda p: (str(p.get("scheduled_pickup_date") or "9999")[:10],
+                                                  str(p.get("order_number") or "")))[:10]
+    items = [{"title": f"Recogí {o['order_number']}"[:20], "value": f"recogi {o['order_number']}"}
+             for o in ordenadas if o.get("order_number")]
+    if items:
+        chatwoot.send_options(conversation_id, "¿Cuál recogiste? Tocala acá:", items)
 
 
 def _preguntar(conversation_id: str, orden: dict) -> None:
@@ -160,6 +171,7 @@ def _responder(conversation_id: str, texto: str, motorizado: dict) -> None:
     if not (hechas or ajenas or mencionadas):
         chatwoot.send_message(conversation_id, mensaje_lista(motorizado.get("name"), pendientes,
                                                              datetime.now(APP_TIMEZONE).date()))
+        _botones_pendientes(conversation_id, pendientes)
 
 
 def atender(conversation_id: str, texto: str, canal: str, telefono: str) -> bool:

@@ -50,8 +50,9 @@ def _notificar(canal):
          patch("app.dashboard_results.portal_db.insert_notification"), \
          patch("app.dashboard_results.portal_db.chat_for_client",
                return_value=("chat-9", canal)), \
-         patch("app.dashboard_results.telegram.send_message") as tg, \
-         patch("app.dashboard_results.chatwoot.send_message") as cw:
+         patch("app.avisos_cliente.chatwoot_plantillas.puede_responder", return_value=True), \
+         patch("app.avisos_cliente.telegram.send_message") as tg, \
+         patch("app.avisos_cliente.chatwoot.send_message") as cw:
         _publish_and_notify({"id": "r-1", "client_id": "c-1", "patient_name": "Rocky",
                              "order_number": "A3-1", "exam_name": "Hemograma"})
     return tg, cw

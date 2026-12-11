@@ -103,7 +103,8 @@ def test_avisar_lote_manda_un_solo_mensaje_con_la_cantidad():
     client = _cliente_logueado()
     with patch("app.dashboard_results.get_client_by_id", return_value=VARVET), \
          patch("app.dashboard_results.portal_db.chat_for_client", return_value=("55", "whatsapp")), \
-         patch("app.dashboard_results.chatwoot.send_message") as enviar:
+         patch("app.avisos_cliente.chatwoot_plantillas.puede_responder", return_value=True), \
+         patch("app.avisos_cliente.chatwoot.send_message") as enviar:
         response = client.post("/resultados/avisar-lote", data={"client_id": CLIENT_A, "cantidad": "37"})
     assert response.status_code == 200
     enviar.assert_called_once()
@@ -114,7 +115,7 @@ def test_avisar_lote_manda_un_solo_mensaje_con_la_cantidad():
 def test_avisar_lote_rechaza_datos_invalidos():
     client = _cliente_logueado()
     with patch("app.dashboard_results.get_client_by_id", return_value=None), \
-         patch("app.dashboard_results.chatwoot.send_message") as enviar:
+         patch("app.avisos_cliente.chatwoot.send_message") as enviar:
         sin_cliente = client.post("/resultados/avisar-lote", data={"client_id": CLIENT_A, "cantidad": "3"})
     with patch("app.dashboard_results.get_client_by_id", return_value=VARVET):
         sin_cantidad = client.post("/resultados/avisar-lote", data={"client_id": CLIENT_A, "cantidad": "x"})

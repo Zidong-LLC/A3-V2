@@ -57,7 +57,13 @@ def notify_assignment(courier_id: str | None, order_number: str = "", clinic: st
             logger.warning("aviso motorizado: no se pudo consultar la plantilla en Chatwoot")
             plantilla = None
         if conversation and (not plantilla or chatwoot_plantillas.puede_responder(conversation)):
-            chatwoot.send_message(conversation, texto)  # como siempre: dentro de la ventana
+            # Dentro de la ventana: el aviso trae el botón «Recogí» (decisión 018, idea del usuario):
+            # un toque y la orden pasa sola a «Recogida», sin escribir nada.
+            if order_number:
+                chatwoot.send_options(conversation, texto, [{"title": f"Recogí {order_number}"[:20],
+                                                             "value": f"recogi {order_number}"}])
+            else:
+                chatwoot.send_message(conversation, texto)
             return True
         if not plantilla:
             return False  # sin vínculo ni plantilla: como antes, alguien le avisa a mano

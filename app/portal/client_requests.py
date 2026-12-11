@@ -5,7 +5,7 @@ El client_id sale SIEMPRE de la sesión; nunca de query/form.
 """
 from flask import abort, flash, redirect, render_template, request, session, url_for
 
-from app import pedido_directo
+from app import estados, pedido_directo
 from app.portal import portal_bp
 from app.portal.auth import client_required
 from app.services import db, pagos_db, portal_db
@@ -14,31 +14,13 @@ from app.services import db, pagos_db, portal_db
 # regla de dinero (ERR-097). Se reexportan para no romper los imports existentes.
 from app.orders import PAYMENT_METHOD_OPTIONS, resolve_catalog_selection  # noqa: F401
 
-# Labels propios del portal (copiados, no importados de dashboard.py: el
-# dashboard es intocable y no debe volverse dependencia del portal).
-REQUEST_STATUS_LABELS = {
-    "received": "Recibida",
-    "assigned": "Asignada",
-    "on_route": "En ruta",
-    "picked_up": "Retirada",
-    "in_lab": "En laboratorio",
-    "processed": "Procesada",
-    "sent": "Enviada",
-    "cancelled": "Cancelada",
-    "error_pending_assignment": "En asignación de motorizado",
-}
+# Las mismas etapas que ve A3 (decisión 018, app/estados.py), con un solo cambio de palabras
+# para el cliente: «Sin motorizado» le dice poco a la veterinaria.
+REQUEST_STATUS_LABELS = {**estados.ETIQUETAS, "error_pending_assignment": "En asignación de motorizado"}
 
 # Avance de la orden: reemplaza al tracking GPS (sin LiveConnect no hay fuente de
 # posición). El cliente ve en qué punto del recorrido está su muestra.
-REQUEST_STATUS_FLOW = [
-    ("received", "Recibida"),
-    ("assigned", "Asignada"),
-    ("on_route", "En ruta"),
-    ("picked_up", "Retirada"),
-    ("in_lab", "En laboratorio"),
-    ("processed", "Procesada"),
-    ("sent", "Enviada"),
-]
+REQUEST_STATUS_FLOW = [(clave, estados.ETIQUETAS[clave]) for clave in estados.RECORRIDO]
 
 # Estados que no avanzan por la línea: se muestran aparte, no como un paso.
 REQUEST_STATUS_OFF_FLOW = ("cancelled", "error_pending_assignment")
@@ -62,6 +44,7 @@ def build_status_progress(status: str) -> list[dict]:
     """Pasos del recorrido marcando los ya cumplidos según el estado actual."""
     if status in REQUEST_STATUS_OFF_FLOW:
         return []
+    status = {"received": "assigned", "on_route": "assigned"}.get(status, status)  # etapas viejas
     keys = [key for key, _ in REQUEST_STATUS_FLOW]
     current = keys.index(status) if status in keys else -1
     return [

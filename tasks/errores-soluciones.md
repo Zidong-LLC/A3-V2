@@ -5495,7 +5495,7 @@ conversaciones" teniendolas todas delante.
 
 ## ERR-206 — Un «hola» días después de un cierre automático derivó a un asesor y dejó mudo al bot
 
-- **Fecha:** 2026-11-25 (prueba de A3 del sábado 21/11, WhatsApp +57 311 582 4893, chat 5) · **Estado:**
+- **Fecha:** 2026-11-25 (prueba de A3 del sábado 21/11, WhatsApp de una veterinaria de prueba, chat 5) · **Estado:**
   CORREGIDO en código (OK del usuario). Falta desplegar y la prueba real.
 - **Síntoma:** A3 escribió «hola» y no recibió el menú: el bot contestó solo «Te asignaremos un asesor que
   se comunicará contigo para ayudarte.» y no volvió a hablar. Era sábado y nadie tomó el chat. Además

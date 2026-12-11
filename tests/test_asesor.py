@@ -21,7 +21,7 @@ AHORA = 1_794_505_537.0  # «Médico veterinario», 12/11 12:45 Bogotá
 
 def _conversacion(estado="open", asesor_id=2, visto=AHORA - 75, **extra):
     """El bloque `conversation` del webhook de Chatwoot, como llegó en la prueba real."""
-    meta = {"sender": {"phone_number": "+573015462202"}}
+    meta = {"sender": {"phone_number": "+573009990002"}}
     if asesor_id:
         meta["assignee"] = {"id": asesor_id, "name": "Johan"}
     return {"id": 2, "status": estado, "meta": meta, "agent_last_seen_at": visto, **extra}
@@ -70,7 +70,7 @@ def test_con_asesor_el_bot_no_pregunta_ni_responde():
          patch("app.main.privacidad.atender") as privacidad, \
          patch("app.main.process_turn") as agente, \
          patch("app.main.chatwoot.send_message") as enviar:
-        main._process_chatwoot("2", "Médico veterinario", "whatsapp", "+573015462202", True)
+        main._process_chatwoot("2", "Médico veterinario", "whatsapp", "+573009990002", True)
     privacidad.assert_not_called()
     agente.assert_not_called()
     enviar.assert_not_called()
@@ -97,7 +97,7 @@ def test_el_webhook_lee_la_senal_del_asesor_del_mismo_aviso(monkeypatch):
     with patch("app.main._debouncer.submit") as encolar, patch("app.main._process_chatwoot") as procesar:
         assert main.app.test_client().post("/chatwoot/webhook?token=s3creto", json=cuerpo).status_code == 200
         encolar.call_args[0][2]("Médico veterinario")
-    assert procesar.call_args[0] == ("2", "Médico veterinario", "whatsapp", "+573015462202", True, False)
+    assert procesar.call_args[0] == ("2", "Médico veterinario", "whatsapp", "+573009990002", True, False)
 
 
 # ── Informe de A3 del 25/11: «si la atención humana se demora, el bot se activa» ──
@@ -133,7 +133,7 @@ def test_con_demora_el_bot_retoma_y_le_devuelve_la_conversacion():
          patch("app.main.retomar_tras_demora", return_value="Perdón la demora…") as retomar, \
          patch("app.main.chatwoot") as cw, \
          patch("app.main.process_turn") as agente:
-        main._process_chatwoot("2", "hola?", "whatsapp", "+573015462202", False, True)
+        main._process_chatwoot("2", "hola?", "whatsapp", "+573009990002", False, True)
     retomar.assert_called_once_with("2", "hola?", "whatsapp")
     cw.send_message.assert_called_once_with("2", "Perdón la demora…")
     cw.liberar_asesor.assert_called_once()

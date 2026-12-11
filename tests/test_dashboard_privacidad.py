@@ -13,29 +13,29 @@ from app.main import app
 
 # Los eventos reales del chat 5 (17/11), del más nuevo al más viejo, como los devuelve la base.
 EVENTOS = [
-    {"created_at": "2026-11-17T16:12:54+00:00", "contact_key": "+573115824893", "channel": "whatsapp",
+    {"created_at": "2026-11-17T16:12:54+00:00", "contact_key": "+573009990001", "channel": "whatsapp",
      "external_chat_id": "5", "event": "accepted", "response_text": "Sí 👍",
      "policy_version": "2026-11-09", "policy_url": "https://a3laboratorio.co/politica"},
-    {"created_at": "2026-11-17T16:08:14+00:00", "contact_key": "+573115824893", "channel": "whatsapp",
+    {"created_at": "2026-11-17T16:08:14+00:00", "contact_key": "+573009990001", "channel": "whatsapp",
      "external_chat_id": "5", "event": "asked", "response_text": None,
      "policy_version": "2026-11-09", "policy_url": "https://a3laboratorio.co/politica"},
-    {"created_at": "2026-11-18T10:00:00+00:00", "contact_key": "+573000000000", "channel": "whatsapp",
+    {"created_at": "2026-11-18T10:00:00+00:00", "contact_key": "+573120000000", "channel": "whatsapp",
      "external_chat_id": "9", "event": "asked", "response_text": None,
      "policy_version": "2026-11-09", "policy_url": "https://a3laboratorio.co/politica"},
 ]
-CLIENTES = {"3115824893": "Clara Patricia Rodriguez Palacios"}
+CLIENTES = {"3009990001": "Veterinaria Prueba Norte"}
 
 
 def test_cada_fila_dice_quien_cuando_que_y_que_version():
     fila = dp.filas(EVENTOS, CLIENTES)[0]
     assert fila["fecha"] == "17/11/2026 11:12:54"  # hora de Bogotá, con año y segundos
-    assert fila["cliente"] == "Clara Patricia Rodriguez Palacios"
+    assert fila["cliente"] == "Veterinaria Prueba Norte"
     assert fila["evento"] == "Aceptó"
     assert fila["respuesta"] == "Sí 👍"
     assert fila["version"] == "2026-11-09"
 
 
-@pytest.mark.parametrize("busqueda, cuantas", [("3115824893", 2), ("clara", 2), ("+57 300", 1), ("nadie", 0)])
+@pytest.mark.parametrize("busqueda, cuantas", [("3009990001", 2), ("norte", 2), ("+57 312", 1), ("nadie", 0)])
 def test_busca_por_numero_o_por_cliente(busqueda, cuantas):
     assert len(dp.filas(EVENTOS, CLIENTES, busqueda)) == cuantas
 
@@ -67,7 +67,7 @@ def test_el_administrador_ve_la_pantalla(client):
         r = client.get("/autorizaciones")
     assert r.status_code == 200
     html = r.get_data(as_text=True)
-    assert "Autorizaciones de datos" in html and "Clara Patricia Rodriguez Palacios" in html
+    assert "Autorizaciones de datos" in html and "Veterinaria Prueba Norte" in html
 
 
 def test_el_csv_trae_toda_la_evidencia(client):
@@ -77,7 +77,7 @@ def test_el_csv_trae_toda_la_evidencia(client):
     texto = r.get_data(as_text=True)
     assert r.mimetype == "text/csv"
     assert texto.splitlines()[0].lstrip("﻿").startswith("Fecha y hora (Bogotá);Número;Cliente")
-    assert "17/11/2026 11:12:54;+573115824893;Clara Patricia Rodriguez Palacios;Aceptó;Sí 👍;2026-11-09" in texto
+    assert "17/11/2026 11:12:54;+573009990001;Veterinaria Prueba Norte;Aceptó;Sí 👍;2026-11-09" in texto
 
 
 @pytest.mark.parametrize("perfil", [p for p in P.PERFILES if p != "administrador"])
