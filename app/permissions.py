@@ -97,8 +97,9 @@ _ENDPOINTS = {
     "dashboard_cobro.pedido_pago_link": ("pedidos", "facturacion"),
     "dashboard_cobro.pedido_emitir": ("facturacion",),  # emitir a la DIAN: solo Facturación
     "dashboard_cobro.emision_ajustes": ("facturacion",),  # modo de emisión (decisión 017): gestión
-    "dashboard_cobro.pedido_cobrado": ("facturacion",),  # cobro contraentrega (decisión 021)
-    "dashboard_cobro.pedido_cobrado_deshacer": ("facturacion",),
+    # Cobro contraentrega (decisión 021): adentro decide puede_marcar_cobrado.
+    "dashboard_cobro.pedido_cobrado": ("pedidos", "facturacion"),
+    "dashboard_cobro.pedido_cobrado_deshacer": ("pedidos", "facturacion"),
 }
 
 # Rutas para cualquier persona con sesión (o sin ella, el login).
@@ -132,6 +133,12 @@ _FACTURAN_PEDIDOS = frozenset({"recepcion"})
 def puede_facturar_pedido(perfil: str | None) -> bool:
     """¿Puede armar el BORRADOR de un pedido? Nunca emite: eso se hace en Alegra."""
     return puede(perfil, "facturacion", GESTION) or perfil in _FACTURAN_PEDIDOS
+
+
+def puede_marcar_cobrado(perfil: str | None) -> bool:
+    """Cobro contraentrega (decisión 021): administración y, por pedido de A3 (2026-12-11),
+    recepción, que es quien recibe la plata. Digitación y procesamiento no."""
+    return puede(perfil, "facturacion", GESTION) or perfil == "recepcion"
 
 
 def modulos_de(endpoint: str) -> tuple[str, ...] | None:

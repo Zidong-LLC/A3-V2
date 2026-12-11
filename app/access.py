@@ -152,11 +152,13 @@ def registrar(app) -> None:
     def _perfil_en_plantillas():
         if not session.get("dashboard_authenticated"):
             return {"puede": lambda *_a, **_k: False, "puede_facturar_pedido": lambda: False,
+                    "puede_marcar_cobrado": lambda: False,
                     "perfil_nombre": "", "usuario_nombre": ""}
         perfil = session.get("dashboard_role") or "administrador"
         return {
             "puede": lambda modulo, requerido=P.CONSULTA: P.puede(perfil, modulo, requerido),
             "puede_facturar_pedido": lambda: P.puede_facturar_pedido(perfil),
+            "puede_marcar_cobrado": lambda: P.puede_marcar_cobrado(perfil),
             "perfil_nombre": P.PERFILES.get(perfil, ""),
             "usuario_nombre": session.get("dashboard_full_name") or session.get("dashboard_username", ""),
         }

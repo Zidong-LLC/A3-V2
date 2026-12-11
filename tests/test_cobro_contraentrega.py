@@ -58,11 +58,12 @@ def test_el_monto_escrito_se_lee_en_pesos(caja, escrito):
     assert _marcar(escrito).status_code == 200 and caja["marcados"][0][1] == 118000
 
 
-def test_solo_quien_gestiona_facturacion_marca(caja):
+def test_marcan_administracion_y_recepcion(caja):
     assert _marcar(perfil="auxiliar_administrativa").status_code == 200
-    for perfil in ("recepcion", "digitacion", "procesamiento"):
+    assert _marcar(perfil="recepcion").status_code == 200
+    for perfil in ("digitacion", "procesamiento"):
         assert _marcar(perfil=perfil).status_code == 403
-    assert len(caja["marcados"]) == 1
+    assert len(caja["marcados"]) == 2
 
 
 @pytest.mark.parametrize("cambio, dice", [
@@ -90,6 +91,13 @@ def test_deshacer_mientras_no_entro_en_alegra(caja):
     caja["pedido"].update(cobrado_at="2026-12-11T15:00:00Z", cobrado_monto=120000)
     r = _cliente().post("/api/dashboard/pedido-cobrado-deshacer", json={"pedido_id": "p1"})
     assert r.status_code == 200 and caja["deshechos"] == ["p1"]
+
+
+def test_recepcion_deshace_y_digitacion_no(caja):
+    caja["pedido"].update(cobrado_at="2026-12-11T15:00:00Z", cobrado_monto=120000)
+    deshacer = lambda rol: _cliente(rol).post("/api/dashboard/pedido-cobrado-deshacer", json={"pedido_id": "p1"})
+    assert deshacer("digitacion").status_code == 403 and caja["deshechos"] == []
+    assert deshacer("recepcion").status_code == 200 and caja["deshechos"] == ["p1"]
 
 
 def test_con_el_pago_en_alegra_ya_no_se_deshace_aca(caja):
@@ -172,10 +180,11 @@ def _pedidos_html(rol, cambio=None):
         return _cliente(rol).get("/pedidos").get_data(as_text=True)
 
 
-def test_facturacion_ve_el_boton_y_recepcion_solo_el_estado():
-    html = _pedidos_html("administrador")
-    assert "Sin cobrar" in html and 'data-cobro-marcar="p1"' in html and 'data-cobro-monto="p1"' in html
-    html = _pedidos_html("recepcion")
+def test_administracion_y_recepcion_ven_el_boton_y_digitacion_solo_el_estado():
+    for rol in ("administrador", "recepcion"):
+        html = _pedidos_html(rol)
+        assert "Sin cobrar" in html and 'data-cobro-marcar="p1"' in html and 'data-cobro-monto="p1"' in html
+    html = _pedidos_html("digitacion")
     assert "Sin cobrar" in html and "data-cobro-marcar=" not in html
 
 

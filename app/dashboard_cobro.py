@@ -7,7 +7,7 @@
   pero no emite.
 - Modo de emisión (decisión 017): manual, automática solo para clientes elegidos o para todos.
   Lo elige A3 en Facturación; lo guarda `emision_ajustes_db`.
-- Cobrado contraentrega (decisión 021): lo marca quien gestiona Facturación (administración);
+- Cobrado contraentrega (decisión 021): lo marcan administración y recepción (pedido de A3);
   el motorizado no hace nada nuevo. Con la factura emitida, el pago entra solo en Alegra.
 El permiso por perfil de las rutas lo controla `app/access.py` antes de llegar acá.
 """
@@ -103,7 +103,7 @@ def emision_ajustes():
     return redirect(url_for("dashboard.billing_page") + "#emision")
 
 
-_SOLO_FACTURACION = "Marcar cobrado es de quien gestiona Facturación."
+_NO_MARCA_COBRO = "Marcar cobrado es de administración o recepción."
 
 
 def _monto(valor) -> int:
@@ -114,9 +114,9 @@ def _monto(valor) -> int:
 @dashboard_cobro.post("/api/dashboard/pedido-cobrado")
 @_login_required
 def pedido_cobrado():
-    """Administración marca cobrado un pedido contraentrega: cuánto, quién y cuándo."""
-    if not P.puede(access.perfil_actual(), "facturacion", P.GESTION):
-        return jsonify({"error": _SOLO_FACTURACION}), 403
+    """Administración o recepción marca cobrado un pedido contraentrega: cuánto, quién y cuándo."""
+    if not P.puede_marcar_cobrado(access.perfil_actual()):
+        return jsonify({"error": _NO_MARCA_COBRO}), 403
     pedido = _pedido()
     if not pedido:
         return jsonify({"error": "El pedido no existe"}), 404
@@ -148,8 +148,8 @@ def pedido_cobrado():
 @_login_required
 def pedido_cobrado_deshacer():
     """Para un error de dedo, mientras el pago no entró en Alegra; después se anula allá."""
-    if not P.puede(access.perfil_actual(), "facturacion", P.GESTION):
-        return jsonify({"error": _SOLO_FACTURACION}), 403
+    if not P.puede_marcar_cobrado(access.perfil_actual()):
+        return jsonify({"error": _NO_MARCA_COBRO}), 403
     pedido = _pedido()
     if not pedido:
         return jsonify({"error": "El pedido no existe"}), 404

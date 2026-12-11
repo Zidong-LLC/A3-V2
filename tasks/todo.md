@@ -2294,8 +2294,9 @@ asignar motorizado a un lugar que no es localidad de Bogotá ni municipio cargad
 - [x] Factura emitida + `ALEGRA_CUENTA_EFECTIVO` → pago `cash` en Alegra (mismo mecanismo que Wompi);
       borrador → entra al emitirse. Decisión 021; 20 tests; suite 2501 passed
 - [x] El motorizado no hace nada nuevo
-- [ ] A3: decir la cuenta de efectivo de Alegra (hay Caja general, Caja chica y 10 «Efectivo POS»; sus
-      pagos en efectivo de hoy están repartidos entre terminales). Sin ella, la marca queda solo acá
+- [x] ~~A3: decir la cuenta de efectivo de Alegra~~ — el usuario (11/12): «la de los pagos estaba bien como
+      estaba, no tenemos que tocar nada». Sin `ALEGRA_CUENTA_EFECTIVO` ni `ALEGRA_CUENTA_WOMPI`, contabilidad
+      sigue registrando los pagos en Alegra como siempre y la marca de cobrado queda solo en la plataforma
 - [x] Commit f5027e4; push + deploy junto con B (495f8f8). Rutas `pedido-cobrado` y `-deshacer` vivas
       (302 sin sesión) y `ordenes.js?v=3` servido con el botón
 

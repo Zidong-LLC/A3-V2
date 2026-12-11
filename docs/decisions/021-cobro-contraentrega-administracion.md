@@ -9,7 +9,7 @@ La administración».
 
 En los últimos 90 días, 11 de 24 pedidos fueron contraentrega. El efectivo que cobra el motorizado
 no quedaba registrado en ningún lado: ni en la plataforma ni en Alegra (contabilidad lo cargaba a
-mano). El pago en línea ya entra solo en Alegra desde la decisión 018.
+mano). El pago en línea puede entrar solo en Alegra desde la decisión 018 (con `ALEGRA_CUENTA_WOMPI`).
 
 ## Qué cambia
 
@@ -32,3 +32,13 @@ mano). El pago en línea ya entra solo en Alegra desde la decisión 018.
 general», «Caja chica» y diez «Efectivo POS - Terminal …», y los pagos en efectivo que A3 registra a
 mano hoy están repartidos entre las terminales, así que no se puede adivinar. Sin la variable, la
 marca queda solo en la plataforma y contabilidad sigue registrando en Alegra como hoy.
+
+## Actualización (2026-12-11, mismo día)
+
+- **Recepción también marca** (pedido del usuario: «para que la recepción marque que se recibió el
+  dinero»). `permissions.puede_marcar_cobrado`: quien gestiona Facturación o Recepción; Digitación y
+  Procesamiento no. Las rutas pasan a `("pedidos", "facturacion")` y adentro decide esa función, el
+  mismo patrón que `puede_facturar_pedido`.
+- **Los pagos en Alegra quedan como estaban**: el usuario dijo «estaba bien como estaba, no tenemos que
+  tocar nada». No se configuran `ALEGRA_CUENTA_EFECTIVO` ni `ALEGRA_CUENTA_WOMPI`: `pago_alegra` no hace
+  nada, contabilidad sigue registrando los pagos en Alegra y la marca de cobrado queda en la plataforma.
