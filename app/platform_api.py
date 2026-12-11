@@ -260,10 +260,14 @@ def platform_anarvet_sync():
     except Exception as exc:  # noqa: BLE001 — Anarvet caído no puede tumbar el endpoint
         return jsonify({"error": "anarvet_unavailable", "detail": str(exc)[:200]}), 503
 
-    # Decisión 018: con lo recién leído, las órdenes abiertas avanzan solas de etapa
-    # (Recogida / En laboratorio / Resultado listo). No frena el sync si falla.
-    from app import estados_anarvet
+    # Decisión 019: primero se emparejan solas las veterinarias nuevas inequívocas, así sus
+    # órdenes avanzan en esta misma corrida. Decisión 018: con lo recién leído, las órdenes
+    # abiertas avanzan solas de etapa (Recogida / En laboratorio / Resultado listo). Ninguna de
+    # las dos frena el sync si falla.
+    from app import anarvet_automatch, estados_anarvet
 
+    emparejamiento = anarvet_automatch.aplicar()
     etapas = estados_anarvet.aplicar()
     errores = resultado.get("errors") or []
-    return jsonify({"ok": not errores, **resultado, "facturas": facturas, "etapas": etapas}), (207 if errores else 200)
+    return jsonify({"ok": not errores, **resultado, "facturas": facturas, "emparejamiento": emparejamiento,
+                    "etapas": etapas}), (207 if errores else 200)

@@ -2247,3 +2247,54 @@ producción, emisión de Alegra, errores menores y borrar la prueba del 09/11.
 - [x] Prueba integrada del pago en línea sin modelo (5 casos: recepción, chat, aviso falso, monto distinto, contraentrega)
 - [ ] Pruebas finales integradas con el modelo real (no se corrieron: gastan tokens y requieren pedido explícito)
 - [ ] Preguntar a A3 si se borran sus pruebas del 10 al 12/11 (pedidos P-2026-005 a 016) y los borradores de Alegra
+
+## Automatizar lo que falta (2026-12-11, pedido del usuario tras la verificación)
+
+La verificación del 11/12 confirmó que lo principal (etapas y avisos) ya está. El usuario confirmó que cargar
+en Anarvet y subir el PDF quedan a mano por decisión de A3 (subido el PDF, lo demás es automático) y pidió:
+emparejamiento automático, cobertura abierta, factura automática y un botón de cobro para administración.
+WhatsApp queda del lado de A3 (plantillas de Meta).
+
+### A. Emparejamiento automático con Anarvet — OK del usuario («podemos hacer el emparejamiento como vos decís»)
+- [x] `app/anarvet_automatch.py`: el criterio del botón (`anarvet_map.planificar`: nombre único o duplicados
+      del mismo NIT) en una función que nunca lanza; el botón pasa a usarla
+- [x] Corre en cada sync (cron horario y botón) ANTES del cruce de etapas: lo recién emparejado avanza en la
+      misma corrida. Solo mira códigos pendientes: nunca toca lo que decidió una persona
+- [x] Pedidos: aviso «Sin código de Anarvet» en la fila de la orden mientras espera al laboratorio, con
+      enlace a Clientes de Anarvet (Varvet lo va a mostrar: su código 75 está emparejado con otra ficha)
+- [x] Tests + suite completa; commit local. 9 tests nuevos (`tests/test_emparejamiento_automatico.py`);
+      suite 2450 passed. Simulado contra la base real sin escribir: de 167 pendientes, 121 se emparejan solos
+      en la primera corrida, 3 ambiguos y 43 sin ficha quedan para A3. Decisión 019
+- [ ] Push + deploy (esperando OK del usuario)
+
+### B. Cobertura abierta: todo cliente con zona — PROPUESTA, esperando OK
+Medido el 11/12: 537 de 887 clientes (403 activos) no caen en ninguna zona y no aparecen en Cobertura, y
+asignar motorizado a un lugar que no es localidad de Bogotá ni municipio cargado devuelve 400.
+- [ ] Ninguna regla de zona rechaza ni esconde: fila «Sin zona reconocida» con sus clientes
+- [ ] Reconocer más con datos de A3: zona «7.0» (44 clientes) = zona 7; localidad dentro de la ciudad
+      («Bosa Laureles» → Bosa). Estos sí asignan motorizado solos, como hoy
+- [ ] Lugar nuevo (ciudad que no es Bogotá ni municipio cargado: Pitalito, otra ciudad, otro país) → fila
+      propia «Sin asignar»; al elegirle motorizado se crea solo el municipio y queda la cobertura
+- [ ] Dirección de Bogotá solo con nomenclatura (~500): localidad aproximada por los clientes vecinos ya
+      ubicados (medido: 85-90 % con confianza media o alta); se muestra como aproximada y NO asigna motorizado
+      sola: el primero lo elige A3 y queda guardado
+- [ ] Se calcula al armar la pantalla: sin escribir en las fichas de los clientes y sin migración
+
+### C. «Cobrado» de contraentrega por administración — PROPUESTA, esperando OK
+- [ ] Botón «Marcar cobrado» en el encabezado de los pedidos contraentrega (quien gestiona Facturación);
+      guarda monto, quién y cuándo (migración 043: columnas en `pedidos`)
+- [ ] Factura emitida + cuenta de caja en Alegra (`ALEGRA_CUENTA_EFECTIVO`, la confirma A3) → registra el
+      pago en Alegra como el de Wompi; si todavía es borrador, lo registra al emitirse
+- [ ] El motorizado no hace nada nuevo
+
+### D. Factura automática — necesita OK explícito (decisiones 016 y 017)
+- El borrador ya se crea solo en cada pedido (24 de 24 en 90 días). Falta emitir: `ALEGRA_EMISSION_ENABLED`
+  apagado en Render y modo «manual» en la base
+- [ ] OK del usuario para encender la variable
+- [ ] Primera emisión acompañada (A3 emite una factura real con el botón); después A3 pasa a «algunos
+      clientes» y a «todos»
+
+### E. Documentos
+- [ ] Corregir en «A3 · Automatización de etapas: antes y después» y su PDF la frase de los 5 clientes:
+      Varvet está en Anarvet (código 75, emparejado con otra ficha); los otros 4 parecen cuentas de prueba
+- [ ] Decisión 019; memoria

@@ -25,7 +25,7 @@ from app.config import (
 from app import billing_charts, client_filters, emision, estados, facturar_pedido, facturas_panel, orden_manual, panel_laboratorio, pedido_directo, pedidos_vista
 from app import access, municipios
 from app import permissions as P
-from app.services import audit_db, db, alegra, emision_ajustes_db, maestros_db, pagos_db
+from app.services import audit_db, db, alegra, emision_ajustes_db, estados_db, maestros_db, pagos_db
 from app import anarvet_sync, dashboard_metrics, orders, pricing, rules, territory, billing, zone_routing
 from app.courier_notify import notify_assignment
 from app.alerts import notify_error
@@ -2051,9 +2051,14 @@ def api_anarvet_sync():
     except Exception as exc:
         return jsonify({"error": f"Sync falló: {exc}"}), 503
     status = 200 if not result["errors"] else 207
-    from app import estados_anarvet  # decisión 018: igual que el cron, avanza las etapas
+    # Igual que el cron: primero se emparejan las veterinarias nuevas (decisión 019) y después
+    # avanzan las etapas (decisión 018), así lo recién emparejado avanza en esta misma corrida.
+    from app import anarvet_automatch, estados_anarvet
 
-    return jsonify({"ok": not result["errors"], **result, "etapas": estados_anarvet.aplicar()}), status
+    emparejamiento = anarvet_automatch.aplicar()
+    etapas = estados_anarvet.aplicar()
+    return jsonify({"ok": not result["errors"], **result, "emparejamiento": emparejamiento,
+                    "etapas": etapas}), status
 
 
 @dashboard.get("/api/dashboard/anarvet/clients")
@@ -2092,30 +2097,23 @@ def api_anarvet_automatch():
     Solo asigna cuando el nombre normalizado apunta a un único cliente activo. Con dos o
     más candidatos no elige: un mapeo errado le mostraría los resultados de un paciente a
     la veterinaria equivocada. Esos quedan pendientes para que alguien decida.
+    Desde la decisión 019 el mismo criterio corre solo después de cada sync; el botón queda
+    para no esperar a la próxima hora.
     """
     if not ANARVET_ENABLED:
         return jsonify({"error": "Anarvet deshabilitado (ANARVET_ENABLED=false)"}), 400
-    from app import anarvet_map
+    from app import anarvet_automatch
 
-    pendientes = db.list_anarvet_client_map(status="pending")
-    clientes = db.list_clients_with_assignment()
-    plan = anarvet_map.planificar(pendientes, clientes)
-
-    aplicados, errores = 0, []
-    for entrada in plan["automaticos"]:
-        cod = entrada["pendiente"].get("cod_cliente")
-        try:
-            db.assign_anarvet_client(cod, entrada["cliente"]["id"], "auto")
-            aplicados += 1
-        except Exception as exc:  # una fila que falla no aborta el resto
-            errores.append(f"{cod}: {exc}")
+    r = anarvet_automatch.aplicar()
+    if r.get("error"):
+        return jsonify({"error": f"No se pudo emparejar: {r['error']}"}), 503
     return jsonify({
-        "ok": not errores,
-        "aplicados": aplicados,
-        "ambiguos": len(plan["ambiguos"]),
-        "sin_candidato": len(plan["sin_candidato"]),
-        "errors": errores,
-    }), (207 if errores else 200)
+        "ok": not r["errores"],
+        "aplicados": r["aplicados"],
+        "ambiguos": r["ambiguos"],
+        "sin_candidato": r["sin_candidato"],
+        "errors": r["errores"],
+    }), (207 if r["errores"] else 200)
 
 
 def _todas_las_facturas(filters: dict, tope: int = 10000) -> tuple[list[dict], int]:
@@ -3123,7 +3121,9 @@ def _render_dashboard(active_tab: str):
         context["pedidos_vista"] = pedidos_vista.agrupar(
             pedidos, context.get("requests") or [],
             _safe_fetch(lambda: pagos_db.por_pedidos([p.get("id") for p in pedidos]), {}),
-            _safe_fetch(lambda: db.facturas_de_pedidos([p.get("alegra_invoice_id") for p in pedidos]), {}))
+            _safe_fetch(lambda: db.facturas_de_pedidos([p.get("alegra_invoice_id") for p in pedidos]), {}),
+            # Decisión 019: aviso en la orden cuyo cliente no tiene código de Anarvet emparejado.
+            _safe_fetch(lambda: set(estados_db.mapa_clientes()), None) if ANARVET_ENABLED else None)
         context["emision_activa"] = emision.activa()
     if active_tab == "clientes":
         # La búsqueda y los filtros corren ACÁ, sobre los 992 clientes, y recién después se

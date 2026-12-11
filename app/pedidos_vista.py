@@ -17,6 +17,9 @@ MAX_SUELTAS = 150
 PAGOS = {"approved": "Pagado en línea", "pending": "Link enviado, sin pagar", "declined": "Pago rechazado",
          "error": "Pago con error", "voided": "Pago anulado", "mismatch": "Pagó un monto distinto"}
 FACTURA_EMITIDA = ("open", "closed", "paid")
+# Órdenes que todavía esperan al laboratorio. Si su cliente no tiene código de Anarvet emparejado,
+# no pasan solas a «En laboratorio» ni a «Resultado listo» (decisiones 018 y 019): se avisa en la fila.
+ESPERAN_LABORATORIO = ("received", "error_pending_assignment", "assigned", "on_route", "picked_up", "in_lab")
 
 
 def es_en_linea(forma) -> bool:
@@ -39,12 +42,24 @@ def es_recogida(fila: dict) -> bool:
     return (fila.get("service_area") or "route_scheduling") == "route_scheduling"
 
 
+def _marcar_sin_anarvet(filas: list[dict], emparejados: set | None) -> None:
+    """`sin_anarvet` en cada orden que espera al laboratorio y cuyo cliente no tiene código de
+    Anarvet. Sin el mapa (no se pudo leer) no se marca nada: mejor sin aviso que con uno falso."""
+    if emparejados is None:
+        return
+    for fila in filas:
+        cliente = str(fila.get("client_id") or "")
+        fila["sin_anarvet"] = bool(cliente) and fila.get("status") in ESPERAN_LABORATORIO and cliente not in emparejados
+
+
 def agrupar(pedidos: list[dict], filas: list[dict], pagos: dict | None = None,
-            facturas: dict | None = None) -> dict:
+            facturas: dict | None = None, emparejados: set | None = None) -> dict:
     """{pedidos: [... con `filas`, `canal`, `estado`], sueltas: [...], abiertos, sin_facturar}.
     `filas` son las órdenes completas (las mismas de la tabla de Solicitudes); si una orden de
-    un pedido viejo no está entre ellas, la plantilla muestra el resumen de `orders`."""
+    un pedido viejo no está entre ellas, la plantilla muestra el resumen de `orders`.
+    `emparejados`: los client_id con código de Anarvet (None si no se pudo leer)."""
     recogidas = [f for f in filas if es_recogida(f)]
+    _marcar_sin_anarvet(recogidas, emparejados)
     por_pedido: dict[str, list[dict]] = {}
     sueltas = []
     for fila in recogidas:

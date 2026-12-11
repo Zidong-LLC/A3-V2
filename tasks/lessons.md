@@ -932,3 +932,18 @@ recuperó desde git.
 en el repo: avisarle qué archivos y funciones se van a editar, editar con cambios chicos (nunca reescribir
 un archivo entero) y no restaurar ni commitear lo ajeno: se le avisa a quien lo cambió. Los archivos de
 `tasks/` se agregan al final con append, y después se cuenta que no hayan perdido líneas.
+
+## 2026-12-11 — Lo que el cliente eligió hacer a mano no es «falta automatizar»
+
+**Qué pasó.** Al revisar qué quedaba por automatizar empecé a evaluar que el informe de Anarvet se
+publicara solo en el portal. El usuario frenó: A3 decidió cargar los datos en Anarvet y subir el PDF a mano,
+y el código ya lo decía (`dashboard_anarvet.py`: «La publicación la decide una persona»). En la misma charla
+corrigió dos ideas más: el cobro de contraentrega no puede depender de que el motorizado apriete un botón
+(«nunca lo va a apretar»), y la cobertura no puede limitarse a Bogotá ni a una lista (A3 ya se había quejado):
+todo cliente se toma y se muestra, esté donde esté.
+
+**Regla.** Antes de proponer automatizar un paso, buscar si es manual por decisión del cliente (comentario en
+el código, decisión, bitácora) y, si lo es, sacarlo de la lista y nombrarlo así. Un botón solo automatiza si
+quien lo tiene que apretar lo va a apretar: al motorizado no se le suman tareas administrativas. Y ninguna
+regla geográfica rechaza ni esconde un cliente: lo que no se reconoce se suma como zona nueva y A3 decide el
+motorizado.

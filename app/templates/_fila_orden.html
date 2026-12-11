@@ -5,7 +5,7 @@
 <tr data-orden-row="{{ row.id }}">
   <td class="nowrap"><strong>{{ row.order_number or '-' }}</strong></td>
   <td class="nowrap">{{ row.requested_at | fecha_corta }}</td>
-  <td>{{ row.clients.clinic_name if row.clients else '-' }}</td>
+  <td>{{ row.clients.clinic_name if row.clients else '-' }}{% if row.sin_anarvet %} <a class="status-badge status-error_pending_assignment" href="{{ url_for('dashboard_anarvet.clientes_page') }}" title="Este cliente no tiene su código de Anarvet emparejado: la orden no pasará sola a «En laboratorio» ni a «Resultado listo». Empareja la veterinaria en Clientes de Anarvet.">Sin código de Anarvet</a>{% endif %}</td>
   <td>{{ row.patient_name or '-' }}{% if row.species %} <small class="muted-text">({{ row.species }})</small>{% endif %}</td>
   <td class="analisis-cell">{% if (row.exam_type or "").startswith("Contramuestra") %}<span class="status-badge" title="No abre pedido ni borrador de factura">No se factura</span> {% endif %}{% set items = (row.exam_type or "").split(", ") | select | list %}{% if items | length > 1 %}<details class="analisis-lista"><summary>{{ items | length }} analisis</summary><ul>{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul></details>{% elif items %}<span>{{ items[0] }}</span>{% else %}<span class="muted-text">-</span>{% endif %}</td>
   {% if editable %}
