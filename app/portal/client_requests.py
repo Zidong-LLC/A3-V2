@@ -82,7 +82,8 @@ def build_timeline(events: list[dict]) -> list[dict]:
 
 
 def with_result_step(progress: list[dict], request_id: str, client_id: str) -> list[dict]:
-    """Agrega el paso final "Resultado disponible" cuando ya se le publicó el informe.
+    """Marca la línea completa cuando ya se le publicó el informe (decisión 018: antes agregaba un
+    sexto paso «Resultado disponible», que sobra desde que «Resultado enviado» significa publicado).
 
     Va acá y no dentro de `build_status_progress` a propósito: esa función es pura y su
     contrato está fijado por tests. El recorrido de la muestra (recibida → … → enviada) es
@@ -96,16 +97,11 @@ def with_result_step(progress: list[dict], request_id: str, client_id: str) -> l
             {"request_id": request_id}, client_id=client_id, only_published=True, limit=1)
     except Exception:
         return progress
-    listo = bool(publicados)
-    if listo:
+    if publicados:  # decisión 018: «Resultado enviado» ya es «publicado»; no hace falta un sexto paso
         for paso in progress:
             paso["done"], paso["current"] = True, False
-    return progress + [{
-        "key": "result_ready",
-        "label": "Resultado disponible",
-        "done": False,
-        "current": listo,
-    }]
+        progress[-1]["done"], progress[-1]["current"] = False, True
+    return progress
 
 
 @portal_bp.get("/mis/solicitudes")

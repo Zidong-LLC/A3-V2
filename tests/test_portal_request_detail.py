@@ -129,13 +129,13 @@ def test_el_paso_del_resultado_solo_aparece_marcado_si_esta_publicado():
     base = build_status_progress("in_lab")
 
     with patch.object(cr.portal_db, "list_lab_results", return_value=[]):
-        sin = cr.with_result_step(list(base), "req-1", "cli-1")
-    assert sin[-1]["key"] == "result_ready"
+        sin = cr.with_result_step([dict(p) for p in base], "req-1", "cli-1")
+    assert sin[-1]["key"] == "sent"  # decisión 018: sin sexto paso
     assert not sin[-1]["current"] and not sin[-1]["done"]
 
     with patch.object(cr.portal_db, "list_lab_results", return_value=[{"id": "r1"}]):
-        con = cr.with_result_step(list(base), "req-1", "cli-1")
-    assert con[-1]["current"] is True
+        con = cr.with_result_step([dict(p) for p in base], "req-1", "cli-1")
+    assert con[-1]["key"] == "sent" and con[-1]["current"] is True
     # Si el resultado ya está, todo el recorrido anterior quedó atrás.
     assert all(p["done"] for p in con[:-1])
 
