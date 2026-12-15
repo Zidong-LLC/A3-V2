@@ -8,11 +8,12 @@
   <div class="card-head"><h3>Resultados disponibles</h3><p>Informes compartidos por el laboratorio</p></div>
   <form method="get" action="{{ url_for('portal.client_results_page') }}" class="filter-bar">
     <input class="cell-input" name="patient" value="{{ filters.patient }}" placeholder="Paciente">
+    <input class="cell-input" name="owner" value="{{ filters.owner }}" placeholder="Propietario">
     <input class="cell-input" name="order_number" value="{{ filters.order_number }}" placeholder="N° orden">
     <input class="cell-input" name="date_from" type="date" value="{{ filters.date_from }}">
     <input class="cell-input" name="date_to" type="date" value="{{ filters.date_to }}">
     <button type="submit" class="ghost-btn small">Filtrar</button>
-    <span class="table-counter">{{ results|length }} resultado(s)</span>
+    <span class="table-counter">{% if hay_mas %}Los {{ results|length }} más recientes: filtre para ver otros{% else %}{{ results|length }} resultado(s){% endif %}</span>
   </form>
   {% if results %}
   <p class="muted-text">
@@ -23,22 +24,21 @@
   {% endif %}
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Fecha</th><th>Orden</th><th>Paciente</th><th>Propietario</th><th>Análisis</th><th></th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Orden</th><th>Paciente</th><th>Propietario</th><th></th></tr></thead>
       <tbody>
         {% for r in results %}
         <tr>
-          <td>{{ (r.published_at or r.created_at or '')[:10] }}</td>
+          <td class="nowrap">{{ (r.published_at or r.created_at or '')[:10] }}</td>
           <td>{{ r.order_number or '—' }}</td>
           <td>{{ r.patient_name or '—' }}</td>
           <td>{{ r.owner_name or '—' }}</td>
-          <td>{{ r.exam_name or '—' }}</td>
           <td>
             <a class="ghost-btn small" href="{{ url_for('portal.client_result_detail', result_id=r.id) }}">Ver informe</a>
             <a class="ghost-btn small" href="{{ url_for('portal.client_result_pdf', result_id=r.id) }}">PDF</a>
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="6" class="muted-text">Aún no hay resultados compartidos con su cuenta.</td></tr>
+        <tr><td colspan="5" class="muted-text">{% if filters.values() | select | first %}No hay resultados con ese filtro.{% else %}Aún no hay resultados compartidos con su cuenta.{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table>

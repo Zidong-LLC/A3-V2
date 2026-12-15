@@ -37,6 +37,13 @@ def _compatibles(a, b) -> bool:
     return not pa or not pb or bool(pa & pb)
 
 
+def calza(orden: dict, propietario, fecha: date | None) -> bool:
+    """¿La orden puede ser la de esa solicitud? Propietario compatible y fecha dentro de la ventana."""
+    creada = _dia(orden.get("created_at"))
+    return bool(creada and fecha and creada - timedelta(days=1) <= fecha <= creada + timedelta(days=VENTANA_DIAS)
+                and _compatibles(orden.get("owner_name"), propietario))
+
+
 def _dia(valor) -> date | None:
     try:
         texto = str(valor or "")
@@ -64,13 +71,11 @@ def cruzar(ordenes: list[dict], informes: list[dict], mapa: dict[str, list[str]]
     candidatos: dict[str, list[dict]] = {}
     ordenes_de: dict[str, set[str]] = {}
     for orden in ordenes:
-        creada, paciente = _dia(orden.get("created_at")), norm(orden.get("patient_name"))
-        if not creada or not paciente:
+        paciente = norm(orden.get("patient_name"))
+        if not paciente:
             continue
         for inf in indice.get((str(orden.get("client_id")), paciente), []):
-            fecha = _dia(inf.get("fecha_solicitud"))
-            if (fecha and creada - timedelta(days=1) <= fecha <= creada + timedelta(days=VENTANA_DIAS)
-                    and _compatibles(orden.get("owner_name"), inf.get("nombre_propietario"))):
+            if calza(orden, inf.get("nombre_propietario"), _dia(inf.get("fecha_solicitud"))):
                 candidatos.setdefault(orden["id"], []).append(inf)
                 ordenes_de.setdefault(str(inf["codigo"]), set()).add(orden["id"])
     pares = []

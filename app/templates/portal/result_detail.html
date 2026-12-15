@@ -13,7 +13,7 @@
     <div><span>N° orden</span><strong>{{ result.order_number or '—' }}</strong></div>
     <div><span>Paciente</span><strong>{{ result.patient_name or '—' }}</strong></div>
     <div><span>Propietario</span><strong>{{ result.owner_name or '—' }}</strong></div>
-    <div><span>Análisis</span><strong>{{ result.exam_name or '—' }}</strong></div>
+    {% if result.exam_name %}<div><span>Análisis</span><strong>{{ result.exam_name }}</strong></div>{% endif %}
     <div><span>Fecha de emisión</span><strong>{{ (result.published_at or result.created_at or '')[:10] }}</strong></div>
   </div>
 </section>

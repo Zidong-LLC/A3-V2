@@ -21,6 +21,10 @@ class _FakeQuery:
         self.rec.setdefault("ilike", []).append((col, val))
         return self
 
+    def filter(self, col, operador, val):
+        self.rec.setdefault(operador, []).append((col, val))
+        return self
+
     def gte(self, col, val):
         self.rec.setdefault("gte", []).append((col, val))
         return self
@@ -58,7 +62,8 @@ def test_no_filters_keeps_previous_behaviour():
 def test_patient_and_order_number_use_partial_match():
     rec = _capture({"patient": "Firulais", "order_number": "A3-0004"})
 
-    assert ("patient_name", "%Firulais%") in rec["ilike"]
+    # El paciente se busca sin distinguir tildes (15/12): el patrón lo prueba test_datos_informe.
+    assert rec["imatch"] == [("patient_name", portal_db._patron("Firulais"))]
     assert ("order_number", "%A3-0004%") in rec["ilike"]
 
 

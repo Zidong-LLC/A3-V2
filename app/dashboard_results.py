@@ -15,7 +15,7 @@ from flask import (
 
 from datetime import datetime, timedelta
 
-from app import avisos_cliente, estados, informe_pdf, vincular_resultado
+from app import avisos_cliente, datos_informe, estados, informe_pdf, vincular_resultado
 from app.config import ANARVET_ENABLED, APP_TIMEZONE
 from app.services import db, estados_db, portal_db, storage
 from app.services.db import find_clients_by_tax_id, get_client_by_id
@@ -111,22 +111,26 @@ def _publish_and_notify(result: dict, avisar_por_chat: bool = True) -> None:
     updated = portal_db.publish_lab_result(result["id"])
     if not updated:
         return
+    orden = None
     if result.get("request_id"):  # decisión 018: la orden pasa sola a «Resultado enviado»
         try:
             orden = estados_db.orden(result["request_id"])
         except Exception:  # noqa: BLE001 — publicar no se frena por la etapa
             current_app.logger.warning("No se pudo leer la orden %s del resultado", result["request_id"])
-            orden = None
         if orden:
             estados.avanzar(orden, "sent", "resultado publicado", {"result_id": str(result["id"])})
     title = f"Resultado disponible: {result.get('patient_name') or 'paciente'}"
-    body = f"Orden {result.get('order_number') or 'sin número'} — {result.get('exam_name') or 'análisis'}"
+    # A la veterinaria se le nombra SU número, el de la plataforma, si la orden es de acá.
+    numero = (orden or {}).get("order_number") or result.get("order_number")
+    propietario = result.get("owner_name")
+    body = " — ".join(d for d in (f"Orden {numero or 'sin número'}", result.get("exam_name"),
+                                  f"Propietario: {propietario}" if propietario else None) if d)
     portal_db.insert_notification(
         result["client_id"], "result_published", title, body, result_id=result["id"]
     )
     if avisar_por_chat:
         detalle = (f"el resultado de {result.get('patient_name') or 'su paciente'}"
-                   f" (orden {result.get('order_number') or 's/n'})")
+                   f" (orden {numero or 's/n'})")
         _avisar_por_chat(result["client_id"], f"A3 Laboratorio: {detalle} ya está disponible en el portal.", detalle)
 
 
@@ -179,6 +183,7 @@ def results_page():
         })
     else:
         contexto["results"] = portal_db.list_lab_results(contexto["filters"])
+        contexto["hay_mas"] = len(contexto["results"]) >= portal_db.TOPE_LISTA
         # Cliente precargado al entrar desde su ficha (?client_id=...): el formulario queda
         # apuntado a esa veterinaria y no hay que buscarla de nuevo.
         client_id = request.args.get("client_id", "").strip()
@@ -188,21 +193,27 @@ def results_page():
 
 
 def _upload_one(file, index: int, tax_id: str, explicit_client: str) -> tuple[dict | None, str]:
-    """Sube un archivo con los datos de SU fila. Devuelve (resultado, error)."""
-    order_number = _field("order_number", index)
+    """Sube un archivo. Paciente, propietario y orden salen del propio informe (pedido de A3, 11/12:
+    en una carga en tanda nadie los escribe); lo que la persona haya escrito en la fila manda.
+    Devuelve (resultado, error)."""
+    archivo = datos_informe.del_archivo(file.filename)
+    order_number = _field("order_number", index) or archivo["orden"] or ""
     client_id, req = _resolve_client(order_number, tax_id, explicit_client)
     if not client_id:
         return None, "No se encontró el cliente: verifique el número de orden o el NIT"
-    if not req and not order_number:  # decisión 018: se ata solo a su orden por el paciente
-        req = vincular_resultado.orden_para(client_id, _field("patient_name", index))
-        if req:
-            order_number = req.get("order_number") or ""
-    if req and req.get("client_id") and req["client_id"] != client_id:
-        return None, f"La orden {order_number} es de otra veterinaria: no se subió"
-
     data = _validated_pdf(file)
     if data is None:
         return None, "Archivo inválido: debe ser un PDF de máximo 10 MB"
+
+    informe = datos_informe.del_pdf(data)
+    paciente = _field("patient_name", index) or informe["paciente"]
+    propietario = _field("owner_name", index) or informe["propietario"]
+    if not req and order_number in ("", informe["solicitud"]):  # decisión 018: se ata solo a su orden
+        req = vincular_resultado.orden_para(client_id, paciente or archivo["paciente"],
+                                            propietario, informe["ingreso"])
+        order_number = (req or {}).get("order_number") or ""
+    if req and req.get("client_id") and req["client_id"] != client_id:
+        return None, f"La orden {order_number} es de otra veterinaria: no se subió"
 
     # Red de seguridad: el informe trae impreso el NIT de su veterinaria (app/informe_pdf.py).
     # El cliente se busca solo si el PDF muestra algún NIT contra el cual comparar.
@@ -212,14 +223,15 @@ def _upload_one(file, index: int, tax_id: str, explicit_client: str) -> tuple[di
         if ajeno:
             return None, f"El informe es del NIT {ajeno}, no de esta veterinaria: no se subió"
 
-    pdf_path = storage.upload_result_pdf(client_id, order_number or None, data)
+    orden = req or {}
+    pdf_path = storage.upload_result_pdf(client_id, order_number or informe["solicitud"], data)
     result = portal_db.insert_lab_result({
         "client_id": client_id,
-        "request_id": req["id"] if req else None,
-        "order_number": order_number or None,
-        "patient_name": (req.get("patient_name") if req else None) or _field("patient_name", index),
-        "owner_name": _field("owner_name", index) or (req.get("owner_name") if req else None),
-        "exam_name": _field("exam_name", index) or (req.get("exam_type") if req else None),
+        "request_id": orden.get("id"),
+        "order_number": datos_informe.numero(order_number, informe["solicitud"]),
+        "patient_name": paciente or orden.get("patient_name") or archivo["paciente"],
+        "owner_name": propietario or orden.get("owner_name"),
+        "exam_name": _field("exam_name", index) or orden.get("exam_type"),
         "pdf_path": pdf_path,
         "uploaded_by": session.get("dashboard_username"),
     })

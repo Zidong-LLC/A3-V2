@@ -10,7 +10,7 @@
  */
 (function () {
   var EN_PARALELO = 2;
-  var FILAS = ["patient_name", "order_number", "owner_name", "exam_name"];
+  var FILAS = ["patient_name", "order_number", "owner_name"];
 
   function estado(form) {
     var caja = form.querySelector(".lote-estado");
@@ -136,6 +136,11 @@
   }
 
   document.querySelectorAll("form[data-carga-lote]").forEach(function (form) {
+    // Al corregir el formulario, el aviso anterior ya no vale (salvo que se esté subiendo).
+    form.addEventListener("input", function () {
+      var caja = form.querySelector(".lote-estado");
+      if (caja && !caja.querySelector("progress")) caja.innerHTML = "";
+    });
     form.addEventListener("submit", function (evento) {
       var destino = form.querySelector("[data-vet-id]");
       if (!destino || !destino.value) {

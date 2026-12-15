@@ -1,0 +1,15 @@
+{# Campos de la carga de informes, los mismos en Resultados y en la ficha del cliente. El paciente,
+   el propietario y la orden se leen de cada PDF (app/datos_informe.py): escribirlos acá es solo
+   para corregir uno o para un PDF que no los trae. Con varios archivos, upload-multi.js cambia
+   este bloque por una fila por archivo. #}
+<label>Informes en PDF <span class="muted-text">uno o varios</span>
+  <input name="pdf" type="file" accept="application/pdf" multiple required>
+</label>
+<details class="wide analisis-lista" data-datos-a-mano>
+  <summary>El paciente, el propietario y la orden se leen del PDF. Tocá acá solo si hay que escribirlos a mano.</summary>
+  <div class="form-grid" style="margin-top:10px">
+    <label>Paciente<input name="patient_name" type="text" placeholder="Se lee del PDF"></label>
+    <label>Propietario<input name="owner_name" type="text" placeholder="Se lee del PDF"></label>
+    <label>Número de orden<input name="order_number" type="text" placeholder="Se lee del PDF"></label>
+  </div>
+</details>

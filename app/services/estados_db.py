@@ -48,7 +48,7 @@ def orden(request_id: str) -> dict | None:
 def ordenes_sin_resultado(client_id: str, desde: str) -> list[dict]:
     """Órdenes del cliente que todavía esperan su resultado (para atarles el PDF que se sube)."""
     return (_client.table("requests")
-            .select("id, order_number, client_id, patient_name, owner_name, status, exam_type")
+            .select("id, order_number, client_id, patient_name, owner_name, status, exam_type, created_at")
             .eq("client_id", client_id).eq("service_area", "route_scheduling")
             .not_.in_("status", ["sent", "cancelled"]).gte("created_at", desde)
             .order("created_at", desc=True).limit(500).execute().data) or []

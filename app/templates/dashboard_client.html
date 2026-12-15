@@ -63,20 +63,14 @@
 
 <section class="card">
   <div class="card-head">
-    <div><h3>Subir informe para esta veterinaria</h3><p>El destino ya está resuelto: no hace falta el número de orden ni el NIT</p></div>
+    <div><h3>Subir informe para esta veterinaria</h3><p>Uno o varios PDFs: van solo a esta veterinaria</p></div>
   </div>
   <form method="post" action="{{ url_for('dashboard_results.upload_result') }}" enctype="multipart/form-data" class="portal-upload-form" data-carga-lote>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="client_id" value="{{ cliente.id }}" data-vet-id>
     <input type="hidden" name="volver_a_ficha" value="1">
     <div class="form-grid">
-      <label>Número de orden <span class="muted-text">opcional</span>
-        <input name="order_number" type="text" placeholder="A3-00042">
-      </label>
-      <label>Paciente<input name="patient_name" type="text" placeholder="Se toma de la orden si se omite"></label>
-      <label>Propietario<input name="owner_name" type="text" placeholder="Se toma de la orden si se omite"></label>
-      <label>Análisis / examen<input name="exam_name" type="text" placeholder="Hemograma, perfil renal…"></label>
-      <label>Informes en PDF <span class="muted-text">uno o varios</span><input name="pdf" type="file" accept="application/pdf" multiple required></label>
+      {% include '_subir_informes_campos.html' %}
     </div>
     <div class="portal-upload-actions">
       <label class="portal-check"><input type="checkbox" name="publish_now" value="1" checked> Compartir con el cliente al subir</label>
@@ -89,14 +83,14 @@
   <div class="card-head"><div><h3>Informes de esta veterinaria</h3><p>{{ publicados }} de {{ informes|length }} compartidos</p></div></div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Fecha</th><th>Orden</th><th>Paciente</th><th>Análisis</th><th>Estado</th><th>Subido por</th><th></th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Orden</th><th>Paciente</th><th>Propietario</th><th>Estado</th><th>Subido por</th><th></th></tr></thead>
       <tbody>
         {% for r in informes %}
         <tr>
           <td>{{ (r.created_at or '')[:10] }}</td>
           <td>{{ r.order_number or '—' }}</td>
           <td>{{ r.patient_name or '—' }}</td>
-          <td>{{ r.exam_name or '—' }}</td>
+          <td>{{ r.owner_name or '—' }}</td>
           <td>
             {% if r.published %}<span class="status-badge status-processed">Compartido</span>
             {% else %}<span class="status-badge">Borrador</span>{% endif %}
@@ -194,8 +188,8 @@
   </div>
   <script>window.addEventListener('DOMContentLoaded', function () { if (window.lucide) lucide.createIcons(); });</script>
   <script src="{{ url_for('static', filename='os-fx.js') }}?v=9" defer></script>
-  <script src="{{ url_for('static', filename='upload-multi.js') }}?v=3" defer></script>
-  <script src="{{ url_for('static', filename='upload-lote.js') }}?v=1" defer></script>
+  <script src="{{ url_for('static', filename='upload-multi.js') }}?v=4" defer></script>
+  <script src="{{ url_for('static', filename='upload-lote.js') }}?v=2" defer></script>
   <script src="{{ url_for('static', filename='ficha_cliente.js') }}?v=1" defer></script>
 </body>
 </html>

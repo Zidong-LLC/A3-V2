@@ -2352,6 +2352,14 @@ cargas 57:56–1:01:27 · resultados en tanda 42:18–55:42 · estados 38:27–4
   de Agenda, Cargas, Usuarios y Autorizaciones salía sin íconos. **Falta:** aplicar la migración 044 (con OK)
 
 **B. Resultados en tanda** — propietario, paciente y orden solos; Orden en vez de Análisis; buscador por propietario
+- [x] B1. Leer paciente, propietario, n° de solicitud y fecha del encabezado del PDF (`app/datos_informe.py`)
+- [x] B2. Atar el informe a su orden solo si calzan también el propietario y la fecha
+- [x] B3. Formulario sin casillas obligatorias; listas con Orden, Paciente y Propietario (sin Análisis)
+- [x] B4. Portal: buscar por propietario (lista y ZIP). Nombres sin distinguir tildes ni espacios dobles
+- [ ] B5. Completar los 6 informes reales que ya estaban subidos (escribe en la base: con OK y respaldo)
+- **Resultado B (15/12):** decisión 023. Los 6 informes reales de Varvet, subidos en una copia local que no escribe,
+  quedaron con sus tres datos y atados a A3-2026-013…018 (mismo paciente y propietario en las seis). Mirado en el
+  navegador, escritorio y celular. Suite 2564
 **C. Estados** — menos y automáticos, con «Facturado» a la vista
 **D. Emisión DIAN para todos** — dejarla lista; encenderla es una decisión con fecha (A3: «hasta que realmente lo
 vayamos a usar»)

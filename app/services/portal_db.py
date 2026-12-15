@@ -4,11 +4,22 @@ cumplir la capa de vistas (app/portal/), que nunca acepta client_id del usuario.
 """
 import re
 import functools
+import unicodedata
 from datetime import datetime, timezone
 
 from app.services.db import _client
 
 _FECHA = re.compile(r"\d{4}-\d{2}-\d{2}")
+_CON_TILDE = {"a": "[aáàâä]", "e": "[eéèêë]", "i": "[iíìîï]", "o": "[oóòôö]", "u": "[uúùûü]", "n": "[nñ]", " ": r"\s+"}
+
+
+def _patron(texto: str) -> str:
+    """Para buscar un nombre como lo escribe la gente: «leidy londono» encuentra «Leidy  Londoño».
+    Va con `imatch` (expresión regular sin mayúsculas): `ilike` distingue las tildes, la ñ y
+    los espacios dobles que trae Anarvet."""
+    plano = unicodedata.normalize("NFKD", " ".join(str(texto).split()).lower())
+    letras = (c for c in plano if not unicodedata.combining(c))
+    return "".join(_CON_TILDE.get(c) or re.escape(c) for c in letras)
 
 
 def _fecha(valor) -> str | None:
@@ -37,6 +48,9 @@ def _safe(factory):
 
 # ── lab_results ───────────────────────────────────────────────────────────────
 
+TOPE_LISTA = 100  # más viejos que esto se encuentran con el buscador
+
+
 def insert_lab_result(fields: dict) -> dict | None:
     result = _client.table("lab_results").insert(fields).execute()
     return result.data[0] if result.data else None
@@ -59,7 +73,7 @@ def list_lab_results(
     filters: dict,
     client_id: str | None = None,
     only_published: bool = False,
-    limit: int = 100,
+    limit: int = TOPE_LISTA,
 ) -> list[dict]:
     """Lista resultados con filtros opcionales. `client_id` restringe a un
     cliente (vistas de veterinaria); `only_published` oculta borradores."""
@@ -73,11 +87,11 @@ def list_lab_results(
     if only_published:
         query = query.eq("published", True)
     if filters.get("clinic"):
-        query = query.ilike("clients.clinic_name", f"%{filters['clinic']}%")
+        query = query.filter("clients.clinic_name", "imatch", _patron(filters["clinic"]))
     if filters.get("patient"):
-        query = query.ilike("patient_name", f"%{filters['patient']}%")
+        query = query.filter("patient_name", "imatch", _patron(filters["patient"]))
     if filters.get("owner"):
-        query = query.ilike("owner_name", f"%{filters['owner']}%")
+        query = query.filter("owner_name", "imatch", _patron(filters["owner"]))
     if filters.get("order_number"):
         query = query.ilike("order_number", f"%{filters['order_number']}%")
     # Exacto, no ilike: se usa para responder "¿ESTA orden ya tiene su resultado?". Sin el
@@ -180,7 +194,7 @@ def list_client_requests(
         .eq("service_area", "route_scheduling")
     )
     if filters.get("patient"):
-        query = query.ilike("patient_name", f"%{filters['patient']}%")
+        query = query.filter("patient_name", "imatch", _patron(filters["patient"]))
     if filters.get("order_number"):
         query = query.ilike("order_number", f"%{filters['order_number']}%")
     if filters.get("status"):

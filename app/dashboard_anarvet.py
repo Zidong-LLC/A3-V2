@@ -299,6 +299,7 @@ def _cliente_del_informe(cod_cliente: str | None) -> str | None:
 @_login_required
 def informe_publicar(codigo: str, fecha: str):
     """Genera el PDF del informe y lo publica en el portal de su veterinaria."""
+    from app.datos_informe import limpiar
     from app.services import pdf, storage
     from app.services.portal_db import insert_lab_result, list_lab_results
     from app.dashboard_results import _publish_and_notify
@@ -337,8 +338,8 @@ def informe_publicar(codigo: str, fecha: str):
     resultado = insert_lab_result({
         "client_id": client_id,
         "order_number": codigo,
-        "patient_name": analitos[0].get("mascota"),
-        "owner_name": analitos[0].get("nombre_propietario"),
+        "patient_name": limpiar(analitos[0].get("mascota")),
+        "owner_name": limpiar(analitos[0].get("nombre_propietario")),
         "exam_name": ", ".join(_EXAM_NAMES.get(e.upper(), e) for e in examenes)[:300],
         "pdf_path": path,
         "uploaded_by": f"anarvet:{session.get('dashboard_username') or 'staff'}",

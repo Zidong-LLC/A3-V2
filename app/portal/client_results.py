@@ -53,20 +53,22 @@ def _own_published_result(result_id) -> dict:
     return result
 
 
+def _filtros() -> dict:
+    """Los del buscador: los mismos para la tabla y para el ZIP de lo que se está viendo."""
+    return {campo: (request.args.get(campo) or "").strip()
+            for campo in ("patient", "owner", "order_number", "date_from", "date_to")}
+
+
 @portal_bp.get("/mis/resultados")
 @client_required
 def client_results_page():
-    filters = {
-        "patient": (request.args.get("patient") or "").strip(),
-        "order_number": (request.args.get("order_number") or "").strip(),
-        "date_from": (request.args.get("date_from") or "").strip(),
-        "date_to": (request.args.get("date_to") or "").strip(),
-    }
+    filters = _filtros()
     results = portal_db.list_lab_results(
         filters, client_id=session["portal_client_id"], only_published=True
     )
     return render_template(
-        "portal/client_results.html", results=results, filters=filters, active_tab="resultados"
+        "portal/client_results.html", results=results, filters=filters, active_tab="resultados",
+        hay_mas=len(results) >= portal_db.TOPE_LISTA,
     )
 
 
@@ -91,12 +93,7 @@ def client_results_bulk_download():
     exactamente lo que está viendo. Los PDFs se bajan del bucket privado en el
     servidor: nunca se emite una signed URL por resultado.
     """
-    filters = {
-        "patient": (request.args.get("patient") or "").strip(),
-        "order_number": (request.args.get("order_number") or "").strip(),
-        "date_from": (request.args.get("date_from") or "").strip(),
-        "date_to": (request.args.get("date_to") or "").strip(),
-    }
+    filters = _filtros()
     results = portal_db.list_lab_results(
         filters, client_id=session["portal_client_id"], only_published=True,
         limit=BULK_DOWNLOAD_LIMIT,

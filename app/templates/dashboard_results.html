@@ -86,21 +86,7 @@
               </span>
             </label>
             {% endif %}
-            <label>Número de orden <span class="muted-text">opcional</span>
-              <input name="order_number" type="text" placeholder="A3-00042">
-            </label>
-            <label>Paciente
-              <input name="patient_name" type="text" placeholder="Se toma de la orden si se omite">
-            </label>
-            <label>Propietario
-              <input name="owner_name" type="text" placeholder="Se toma de la orden si se omite">
-            </label>
-            <label>Análisis / examen
-              <input name="exam_name" type="text" placeholder="Hemograma, perfil renal…">
-            </label>
-            <label>Informes en PDF <span class="muted-text">uno o varios</span>
-              <input name="pdf" type="file" accept="application/pdf" multiple required>
-            </label>
+            {% include '_subir_informes_campos.html' %}
           </div>
           <div class="portal-upload-actions">
             <label class="portal-check"><input type="checkbox" name="publish_now" value="1" checked> Compartir con el cliente al subir</label>
@@ -121,20 +107,19 @@
           <input class="cell-input" name="date_from" type="date" value="{{ filters.date_from }}">
           <input class="cell-input" name="date_to" type="date" value="{{ filters.date_to }}">
           <button type="submit" class="ghost-btn small">Filtrar</button>
-          <span class="table-counter">{{ results|length }} resultado(s)</span>
+          <span class="table-counter">{% if hay_mas %}Los {{ results|length }} más recientes: filtrá para ver otros{% else %}{{ results|length }} resultado(s){% endif %}</span>
         </form>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Fecha</th><th>Orden</th><th>Veterinaria</th><th>Paciente</th><th>Propietario</th><th>Análisis</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <thead><tr><th>Fecha</th><th>Orden</th><th>Veterinaria</th><th>Paciente</th><th>Propietario</th><th>Estado</th><th>Acciones</th></tr></thead>
             <tbody>
               {% for r in results %}
               <tr>
-                <td>{{ (r.created_at or '')[:10] }}</td>
+                <td class="nowrap">{{ (r.created_at or '')[:10] }}</td>
                 <td>{{ r.order_number or '—' }}</td>
                 <td>{{ (r.clients or {}).clinic_name or '—' }}</td>
                 <td>{{ r.patient_name or '—' }}</td>
                 <td>{{ r.owner_name or '—' }}</td>
-                <td>{{ r.exam_name or '—' }}</td>
                 <td>{% if r.published %}<span class="status-badge status-processed">Compartido</span>{% else %}<span class="status-badge">Borrador</span>{% endif %}</td>
                 <td class="invoice-actions">
                   <a class="ghost-btn small" href="{{ url_for('dashboard_results.result_pdf', result_id=r.id) }}" target="_blank">Ver PDF</a>
@@ -156,7 +141,7 @@
                 </td>
               </tr>
               {% else %}
-              <tr><td colspan="8" class="muted-text">Sin resultados para los filtros seleccionados.</td></tr>
+              <tr><td colspan="7" class="muted-text">Sin resultados para los filtros seleccionados.</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -190,8 +175,8 @@
     })();
   </script>
   <script src="{{ url_for('static', filename='os-fx.js') }}?v=1" defer></script>
-  <script src="{{ url_for('static', filename='upload-multi.js') }}?v=3" defer></script>
-  <script src="{{ url_for('static', filename='upload-lote.js') }}?v=1" defer></script>
+  <script src="{{ url_for('static', filename='upload-multi.js') }}?v=4" defer></script>
+  <script src="{{ url_for('static', filename='upload-lote.js') }}?v=2" defer></script>
 
   <script>
   // Dos buscadores con la misma lista: el de arriba abre la ficha; el del formulario elige
