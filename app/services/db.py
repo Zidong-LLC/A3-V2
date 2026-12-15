@@ -1324,16 +1324,6 @@ def facturas_de_pedidos(invoice_ids: list) -> dict:
     return {str(f["alegra_invoice_id"]): f for f in filas}
 
 
-def marcar_factura_emitida(invoice_id: str, factura: dict) -> None:
-    """Pone al día el caché de UNA factura recién emitida. Si todavía no está en el caché no
-    hace nada: la sincronización la trae completa."""
-    numero = (factura.get("numberTemplate") or {}).get("fullNumber") or factura.get("number")
-    cambios = {"status": str(factura.get("status") or "open").lower(), "is_stamped": True}
-    if numero:
-        cambios["number"] = str(numero)
-    _client.table("invoices_cache").update(cambios).eq("alegra_invoice_id", str(invoice_id)).execute()
-
-
 def get_cached_invoice(invoice_id: str) -> dict | None:
     """Devuelve una factura del cache por su id de Alegra, o None."""
     result = _client.table("invoices_cache").select("*").eq("alegra_invoice_id", invoice_id).limit(1).execute()

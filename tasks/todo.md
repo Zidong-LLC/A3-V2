@@ -2371,4 +2371,12 @@ cargas 57:56–1:01:27 · resultados en tanda 42:18–55:42 · estados 38:27–4
   Pedidos, ficha, portal y celular. Asignar y quitar el motorizado mueve la etapa en pantalla. Suite 2595
 **D. Emisión DIAN para todos** — dejarla lista; encenderla es una decisión con fecha (A3: «hasta que realmente lo
 vayamos a usar»)
+- [x] D1. Comparar, en solo lectura, los borradores de la plataforma con lo que A3 emite de verdad
+- [x] D2. ERR-208: IVA incluido en el precio, producto y NIT por coincidencia completa, NIT inventado frenado
+- [x] D3. La emisión se niega con un análisis sin IVA (frena los 26 borradores viejos)
+- [x] D4. El pedido cerrado por el chat también se programa; «Facturada» se ve apenas se emite
+- [ ] D5. Con OK: desplegar, un pedido de prueba para ver el borrador, primera emisión acompañada, y A3 elige «todos»
+- [ ] D6. A3 responde: más numeración, descuentos, Consumidor Final, tiquete POS y fichas con NIT inventado
+- **Resultado D (15/12):** decisión 025. Los 25 pedidos reales que se pueden rearmar dan el total cotizado, el producto
+  correcto y su IVA, sin enviar nada. Crear y emitir de verdad: sin probar. Suite 2613
 **E. Chat** — al final: ERR-207 y la causa de fondo

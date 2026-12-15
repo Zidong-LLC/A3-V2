@@ -231,7 +231,13 @@ def invoice_order(
     invoice_items = []
     for line in lines:
         item = alegra.get_or_create_item(line["reference"], line["name"], line["price"])
-        invoice_item = {"id": item.get("id"), "quantity": line["quantity"], "price": line["price"]}
+        # El precio del catálogo trae el IVA adentro (decisión 025). El impuesto es el que A3 le
+        # puso al producto en Alegra; si no tiene, la línea va sin él y la emisión se frena.
+        impuestos = item.get("tax") or []
+        invoice_item = {"id": item.get("id"), "quantity": line["quantity"],
+                        "price": alegra.precio_base(line["price"], impuestos)}
+        if impuestos:
+            invoice_item["tax"] = [{"id": t.get("id")} for t in impuestos]
         if line.get("description"):
             invoice_item["description"] = line["description"]
         if line.get("discount"):

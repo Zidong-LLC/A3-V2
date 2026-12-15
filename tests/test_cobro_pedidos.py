@@ -140,8 +140,9 @@ PEDIDO = {"id": "p1", "status": "facturado", "alegra_invoice_id": "8812", "pedid
 
 @pytest.fixture
 def dian(monkeypatch):
-    estado = {"factura": {"id": "8812", "status": "draft", "total": 48000}, "timbradas": [], "historial": [],
-              "falla": None}
+    linea = {"id": "361", "name": "Cuadro Hemático", "price": 40336.134454, "tax": [{"id": "4", "percentage": "19.00"}]}
+    estado = {"factura": {"id": "8812", "status": "draft", "total": 48000, "items": [linea]}, "timbradas": [],
+              "historial": [], "falla": None, "copia": []}
     monkeypatch.setattr(emision, "ALEGRA_ENABLED", True)
     monkeypatch.setattr(emision, "ALEGRA_EMISSION_ENABLED", True)
     monkeypatch.setattr(emision.alegra, "get_invoice", lambda fid: dict(estado["factura"]))
@@ -150,13 +151,14 @@ def dian(monkeypatch):
         if estado["falla"]:
             raise alegra.AlegraError(estado["falla"])
         estado["timbradas"].append(fid)
-        estado["factura"] = {"id": fid, "status": "open", "total": 48000, "numberTemplate": {"fullNumber": "FE-120"}}
+        estado["factura"] = {"id": fid, "status": "open", "total": 48000, "numberTemplate": {"fullNumber": "FE-120"},
+                             "items": [linea]}
         return "La factura de venta ha sido emitida exitosamente"
 
     monkeypatch.setattr(emision.alegra, "stamp_invoice", _timbrar)
     monkeypatch.setattr(emision.audit_db, "registrar",
                         lambda entidad, eid, accion, cambios=None: estado["historial"].append((entidad, eid, accion)))
-    monkeypatch.setattr(emision.db, "marcar_factura_emitida", lambda fid, factura: None)
+    monkeypatch.setattr(emision.db, "upsert_invoices_cache", estado["copia"].extend)
     monkeypatch.setattr(dashboard_cobro.db, "get_pedido", lambda pid: dict(PEDIDO) if pid == "p1" else None)
     return estado
 
@@ -213,6 +215,34 @@ def test_solo_se_emite_un_borrador_con_valor(dian, factura, dice):
     dian["factura"] = factura
     r = emision.emitir(dict(PEDIDO))
     assert r["ok"] is False and dice in r["error"] and dian["timbradas"] == []
+
+
+def test_un_borrador_con_un_analisis_sin_iva_no_se_emite(dian):
+    """Decisión 025: los 26 borradores de antes del 15/12 salieron sin IVA. Emitirlos mandaría a
+    la DIAN una factura sin impuesto, que solo se arregla con nota crédito."""
+    con_iva = dian["factura"]["items"][0]
+    for lineas in ([{**con_iva, "tax": []}], [con_iva, {**con_iva, "tax": None}], []):
+        dian["factura"]["items"] = lineas
+        r = emision.emitir(dict(PEDIDO))
+        assert r["ok"] is False and "sin IVA" in r["error"]
+    assert dian["timbradas"] == []
+
+
+def test_recien_emitida_ya_se_ve_facturada_sin_esperar_la_sincronizacion(dian):
+    """Emitida a segundos de armarse, la factura todavía no estaba en la copia local."""
+    from app import pedidos_vista
+
+    assert emision.emitir(dict(PEDIDO))["ok"] is True
+    fila = dian["copia"][0]
+    assert (fila["alegra_invoice_id"], fila["number"], fila["status"], fila["is_stamped"]) == (
+        "8812", "FE-120", "open", True)
+    vista = pedidos_vista.agrupar([dict(PEDIDO)], [], facturas={"8812": fila})["pedidos"][0]
+    assert (vista["estado"], vista["factura_numero"]) == ("Facturado", "FE-120")
+
+
+def test_si_no_se_puede_guardar_la_copia_la_factura_igual_quedo_emitida(dian, monkeypatch):
+    monkeypatch.setattr(emision.db, "upsert_invoices_cache", MagicMock(side_effect=RuntimeError("base caída")))
+    assert emision.emitir(dict(PEDIDO))["ok"] is True and dian["timbradas"] == ["8812"]
 
 
 def test_si_no_se_puede_leer_la_factura_no_se_emite_a_ciegas(dian, monkeypatch):

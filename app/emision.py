@@ -9,7 +9,8 @@ interruptor apagado por defecto).
 Candados, todos obligatorios:
 - `ALEGRA_EMISSION_ENABLED` apagado por defecto: sin la variable, esto no hace nada.
 - Solo la llaman el botón y `emision_automatica` (un test lo vigila).
-- Antes de emitir se lee la factura en Alegra: tiene que existir, ser borrador y tener total.
+- Antes de emitir se lee la factura en Alegra: tiene que existir, ser borrador, tener total e
+  IVA en cada análisis (decisión 025: los borradores de antes del 15/12 salieron sin IVA).
 - Quién y qué queda en el historial (`audit_log`), salga bien o mal.
 
 Una factura emitida no se deshace: se corrige con nota crédito en Alegra.
@@ -17,6 +18,7 @@ Una factura emitida no se deshace: se corrige con nota crédito en Alegra.
 import logging
 import threading
 
+from app import billing
 from app.config import ALEGRA_EMISSION_ENABLED, ALEGRA_ENABLED
 from app.services import alegra, audit_db, db
 
@@ -53,6 +55,15 @@ def emitir(pedido: dict | None) -> dict:
             _EN_CURSO.discard(factura_id)
 
 
+def _guardar_copia(factura: dict) -> None:
+    """Una factura que se emite apenas se arma todavía no está en la copia local (la trae la
+    sincronización de cada hora): sin esto, Pedidos seguiría diciendo «Factura en borrador»."""
+    from app.dashboard import _invoice_cache_payload  # local: dashboard importa este módulo
+
+    fila = _invoice_cache_payload(billing.invoice_to_row(factura), factura)
+    db.upsert_invoices_cache([{**fila, "is_stamped": True}])
+
+
 def _emitir(pedido: dict, factura_id: str) -> dict:
     numero = pedido.get("pedido_number") or ""
     try:
@@ -65,6 +76,8 @@ def _emitir(pedido: dict, factura_id: str) -> dict:
         return _no(f"La factura {factura_id} ya no es un borrador en Alegra (estado: {estado or 'desconocido'}).")
     if float(factura.get("total") or 0) <= 0:
         return _no("El borrador no tiene valor: revísalo en Alegra antes de emitir.")
+    if any(not linea.get("tax") for linea in factura.get("items") or [{}]):
+        return _no("El borrador tiene análisis sin IVA: corrígelo en Alegra antes de emitir.")
     traza = {"pedido": numero, "total": factura.get("total")}
     try:
         mensaje = alegra.stamp_invoice(factura_id)
@@ -73,9 +86,9 @@ def _emitir(pedido: dict, factura_id: str) -> dict:
         audit_db.registrar("invoice", factura_id, "emit_failed", {**traza, "motivo": str(exc)[:300]})
         return _no(f"Alegra no emitió la factura: {str(exc)[:200]}", 502)
     audit_db.registrar("invoice", factura_id, "emit", {**traza, "respuesta": mensaje})
-    try:  # el caché se pone al día solo para que la pantalla lo muestre ya; la sync lo completa
+    try:
         nueva = alegra.get_invoice(factura_id)
-        db.marcar_factura_emitida(factura_id, nueva)
+        _guardar_copia(nueva)
     except Exception:  # noqa: BLE001 — la factura ya salió: esto es solo la vista
         log.warning("emision: factura %s emitida, pero no se pudo refrescar el caché", factura_id)
         nueva = {}

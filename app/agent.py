@@ -5,7 +5,7 @@ import contextvars
 from typing import Callable
 from datetime import datetime, timezone
 
-from app import billing, catalog, opciones_cerradas, pagos, pedidos_abandonados, menu_opcion, propuesta_analisis, state
+from app import billing, catalog, emision_automatica, opciones_cerradas, pagos, pedidos_abandonados, menu_opcion, propuesta_analisis, state
 from app.text import (
     tokenize as _tokenize, as_text_items as _as_text_items, money as _money, catalog_item_key as _catalog_item_key,
     strip_price_text as _strip_price_text, ACCENT_TRANSLATION as _ACCENT_TRANSLATION,
@@ -3046,6 +3046,9 @@ def _try_invoice_pedido(pedido_id: str | None, fields: dict) -> None:
                                        payment_method=fields.get("payment_method"))
         if result and result.get("invoice_id"):
             db.mark_pedido_invoiced(pedido_id, str(result["invoice_id"]))
+            # Decisión 017: igual que el portal y «Nueva Orden», si el cliente ya confirmó cómo
+            # paga se emite sola (según el modo que A3 eligió en Facturación).
+            emision_automatica.programar(pedido_id, "pedido cerrado por el chat")
         else:
             logger.warning("pedidos: %s cerrado sin factura (Alegra no devolvió id)", pedido_id)
     except alegra.AlegraError as e:

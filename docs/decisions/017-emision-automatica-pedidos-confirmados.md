@@ -21,6 +21,9 @@ emite solo lo que el cliente confirmó, no todo.
 | Sin forma de pago (cerrado por inactividad) u otra | **No**: queda en borrador para revisar |
 | Sin borrador (falló Alegra, cliente sin NIT) | **No** |
 
+Vale igual para lo que entra por el chat, el portal y el dashboard (el chat se sumó el 15/12). Desde la
+decisión 025 tampoco se emite un borrador con algún análisis sin IVA.
+
 ## Quién elige: A3, desde Facturación
 
 Pedido del usuario (mismo día): que A3 lo maneje sin depender de soporte. En Facturación hay un

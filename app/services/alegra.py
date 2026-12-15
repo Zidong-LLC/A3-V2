@@ -53,14 +53,41 @@ def ping() -> bool:
     return True
 
 
+_POR_PAGINA = 30  # tope de la API
+_MAX_FILAS = 600  # un código de tres cifras coincide en parte con pocas decenas de productos
+
+
+def _buscar_exacto(ruta: str, texto: str, coincide) -> dict | None:
+    """La búsqueda de Alegra es «contiene»: pedir el código 101 trae primero el 1101, y quedarse
+    con el primer resultado dejó 13 de 33 líneas de los borradores con otro producto (ERR-208).
+    Se recorren las páginas y solo sirve el que coincide entero; uno inactivo, si no hay otro."""
+    inactivo = None
+    for inicio in range(0, _MAX_FILAS, _POR_PAGINA):
+        pagina = f"&start={inicio}&limit={_POR_PAGINA}" if inicio else ""
+        result = _request("GET", f"{ruta}{urllib.parse.quote(texto)}{pagina}")
+        rows = result if isinstance(result, list) else result.get("data", [])
+        for row in rows:
+            if coincide(row):
+                if row.get("status") != "inactive":
+                    return row
+                inactivo = inactivo or row
+        if len(rows) < _POR_PAGINA:
+            break
+    return inactivo
+
+
 def find_contact_by_nit(tax_id: str) -> dict | None:
-    """Busca un contacto por su identificación (NIT). Devuelve el primero o None."""
+    """El contacto con ESA identificación (sin mirar el dígito de verificación), o None."""
     if not tax_id:
         return None
-    nit = str(tax_id).strip()
-    result = _request("GET", f"/contacts?identification={urllib.parse.quote(nit)}")
-    rows = result if isinstance(result, list) else result.get("data", [])
-    return rows[0] if rows else None
+    numero = _split_nit(tax_id)[0]
+
+    def es_el_nit(contacto: dict) -> bool:
+        objeto = contacto.get("identificationObject")
+        propio = objeto.get("number") if isinstance(objeto, dict) else None
+        return _split_nit(propio or contacto.get("identification") or "")[0] == numero
+
+    return _buscar_exacto("/contacts?identification=", str(tax_id).strip(), es_el_nit)
 
 
 # Campos fiscales que Alegra Colombia exige al crear un contacto. Estructura tomada del
@@ -143,6 +170,10 @@ def get_or_create_contact(
             "ivaCondition": DEFAULT_IVA_CONDITION,
             "type": ["client"],
         }
+    elif not number.isdigit() or len(number) < 6 or (dv and not dv.isdigit()):
+        # Hay clientes con una identificación de relleno («1-R»): no se crea un contacto con eso
+        # en la cuenta de A3 ni se le emite una factura.
+        raise AlegraError(f"el NIT «{tax_id}» no es válido: corrígelo en la ficha del cliente y vuelve a facturar")
     else:
         identification = {"number": number, "type": "NIT"}
         if dv:
@@ -161,28 +192,52 @@ def get_or_create_contact(
 
 
 def find_item_by_reference(reference: str) -> dict | None:
-    """Busca un ítem facturable por su código de referencia (el código del análisis/perfil
-    de A3). Devuelve el primero o None."""
+    """El ítem facturable con ESE código de referencia (el del análisis o perfil de A3), o None."""
     if not reference:
         return None
     ref = str(reference).strip()
-    result = _request("GET", f"/items?reference={urllib.parse.quote(ref)}")
-    rows = result if isinstance(result, list) else result.get("data", [])
-    return rows[0] if rows else None
+    return _buscar_exacto("/items?reference=", ref, lambda item: str(item.get("reference") or "").strip() == ref)
+
+
+_iva: dict | None = None
+
+
+def iva_general() -> dict:
+    """El «IVA 19 %» de la cuenta: lo llevan los 448 productos del catálogo que A3 ya tiene en
+    Alegra. Se lee una vez. Sin saber el impuesto no se crea un producto: AlegraError."""
+    global _iva
+    if _iva is None:
+        tasas = _request("GET", "/taxes")
+        _iva = next((t for t in tasas if isinstance(t, dict) and t.get("type") == "IVA"
+                     and t.get("status") == "active" and float(t.get("percentage") or 0) == 19), None)
+        if _iva is None:
+            raise AlegraError("La cuenta de Alegra no tiene activo el IVA del 19 %")
+    return _iva
+
+
+def precio_base(precio: int, impuestos: list[dict]) -> float:
+    """Alegra pide el precio SIN impuestos y el del catálogo de A3 ya los trae adentro. Con seis
+    decimales, como los guarda A3, el total vuelve a dar el precio del catálogo (7.272 facturas
+    reales recalculadas sin un peso de diferencia)."""
+    return round(precio / (1 + sum(float(t.get("percentage") or 0) for t in impuestos) / 100), 6)
 
 
 def get_or_create_item(reference: str, name: str, price: int) -> dict:
     """Idempotente por `reference`: devuelve el ítem existente en Alegra o lo crea con su
     precio. Así el catálogo de Supabase (catalog_tests/catalog_profiles) se mapea a ítems
-    facturables una sola vez y se reusa por su código."""
+    facturables una sola vez y se reusa por su código. `price` es el del catálogo, con IVA."""
     existing = find_item_by_reference(reference)
     if existing:
         return existing
     body = {"name": name, "reference": str(reference), "price": price}
     if account_country() == "argentina":
         body["unit"] = DEFAULT_UNIT
+        created = _request("POST", "/items", body)
+        return created if isinstance(created, dict) else {}
+    iva = iva_general()
+    body.update(price=precio_base(price, [iva]), tax=[{"id": iva["id"]}])
     created = _request("POST", "/items", body)
-    return created if isinstance(created, dict) else {}
+    return {**created, "tax": [iva]} if isinstance(created, dict) else {}
 
 
 def list_invoices(
@@ -280,8 +335,8 @@ def create_invoice(
     pago: dict | None = None,
 ) -> dict:
     """Crea una factura de venta. `items` son líneas ya mapeadas:
-    [{"id": <alegra_item_id>, "quantity": int, "price": int}]. El mapeo del catálogo vive
-    fuera de este módulo (capa de negocio). Sin `status`, Alegra la deja en borrador para
+    [{"id": <alegra_item_id>, "quantity": int, "price": base sin IVA, "tax": [{"id"}]}]. El
+    mapeo del catálogo vive fuera de este módulo (capa de negocio). Sin `status`, Alegra la deja en borrador para
     cuentas sin facturación electrónica: la emisión DIAN se habilita aparte.
 
     `anotation` es el campo «Notas» que se imprime en la factura. A3 lo usa para escribir

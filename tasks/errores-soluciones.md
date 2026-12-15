@@ -5537,3 +5537,22 @@ conversaciones" teniendolas todas delante.
   orden; con affirm, unclear, provide_data, correction y negate no la cierra. Los tests solo cubrían la opción «2».
 - **Solución propuesta (toca el flujo: espera OK):** con la oferta abierta, la frontera solo corta si el mensaje pide
   una ORDEN o un PACIENTE (`_wants_new_order_strict`) o trae un paciente nuevo en bloque; «otro análisis» agrega.
+
+## ERR-208 — Los borradores de la plataforma salían sin IVA y con el producto de otro análisis
+
+- **Fecha:** 2026-12-15, al comparar en solo lectura la cuenta real antes de la emisión automática ·
+  **Estado:** CORREGIDO en local, sin desplegar. Ninguno se emitió.
+- **Síntoma:** los 26 borradores hechos por la plataforma van sin IVA (A3 emite todo con 19 % incluido) y 13 de
+  sus 33 líneas apuntan a otro producto: el código 101 «Perfil Parasitológico I» quedó como 1101 «Cuadro Hemático
+  Completo», y el 156 «Perfil Prequirúrgico V» como un kit de insumos. El total en pesos era el correcto: por eso
+  no se notó.
+- **Causa raíz:** `find_item_by_reference` y `find_contact_by_nit` tomaban la primera fila de una búsqueda que en
+  Alegra es por «contiene». Un NIT inventado («1-R») habría facturado a otro cliente. Y la línea se mandaba con el
+  precio del catálogo como si fuera el precio base, sin impuesto.
+- **Solución:** `alegra._buscar_exacto` (coincidencia completa, todas las páginas, primero el activo);
+  `alegra.precio_base` y el impuesto del propio producto en cada línea; un NIT que no es NIT no crea contacto; la
+  emisión se niega si el borrador tiene análisis sin IVA. De paso: el chat no programaba la emisión automática y una
+  factura recién emitida tardaba hasta una hora en verse (decisión 025).
+- **Tests:** `tests/test_factura_como_la_de_a3.py` y `tests/test_cobro_pedidos.py` (fallan con el código anterior).
+  Simulacro con los pedidos reales sin enviar nada: 25 de 25 con líneas, igual al total cotizado.
+- **Queda para una persona:** corregir o borrar en Alegra los 26 borradores. La plataforma se niega a emitirlos.
