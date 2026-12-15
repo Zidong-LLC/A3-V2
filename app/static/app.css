@@ -182,6 +182,8 @@ thead th.sortable{cursor:pointer;user-select:none}thead th.sortable:hover{color:
 table[data-columns-table]{width:100%}
 /* Dentro de estas tablas el ancho lo gobierna la columna, no el input. */
 table[data-columns-table] .cell-input,table[data-columns-table] .cell-select{min-width:0}
+/* «Resultado en línea» tiene que leerse entero: 142px + el relleno de la celda = 160px (tier md). */
+table[data-columns-table] .request-status-select{min-width:142px;padding-left:6px;padding-right:2px}
 /* Tiers de ancho mínimo por tipo de dato (se aplican a th y su columna). */
 table[data-columns-table] th[data-col-size="xs"]{min-width:80px}
 table[data-columns-table] th[data-col-size="sm"]{min-width:120px}

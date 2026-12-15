@@ -1,8 +1,9 @@
-"""Etapas automáticas (decisión 018, 2026-12-11).
+"""Etapas automáticas (decisión 018, 2026-12-11; desde la 024 se ven cuatro).
 
 A3: «no tiene mucha utilidad cambiar el estado de la orden manualmente donde hay 9 posibles
 estados, con más de 250 órdenes al día». Ahora: Programada → Recogida → En laboratorio →
-Resultado listo → Resultado enviado, movidas por el mensajero, Anarvet y la carga del PDF.
+Resultado en línea, movidas por el mensajero, Anarvet y la carga del PDF. Qué se ve en cada
+pantalla lo prueba tests/test_cuatro_etapas.py.
 """
 from unittest.mock import MagicMock, patch
 
@@ -26,9 +27,9 @@ def _informe(codigo="20107519", mascota="KIRA", cod="909", fecha="2026-12-10", a
 
 # ── estados: una sola lista y solo hacia adelante ────────────────────────────
 
-def test_las_cinco_etapas_con_sus_nombres():
+def test_las_cuatro_etapas_con_sus_nombres():
     assert [estados.ETIQUETAS[e] for e in estados.RECORRIDO] == [
-        "Programada", "Recogida", "En laboratorio", "Resultado listo", "Resultado enviado"]
+        "Programada", "Recogida", "En laboratorio", "Resultado en línea"]
 
 
 @pytest.mark.parametrize("actual, nuevo, esperado", [
@@ -39,9 +40,9 @@ def test_solo_avanza(actual, nuevo, esperado):
     assert estados.es_avance(actual, nuevo) is esperado
 
 
-def test_el_selector_trae_el_recorrido_y_las_etapas_viejas_al_final():
-    valores = [o["value"] for o in estados.opciones_todas()]
-    assert valores[:5] == list(estados.RECORRIDO) and valores[-2:] == ["received", "on_route"]
+def test_el_selector_trae_las_cuatro_etapas_y_cancelada():
+    assert [o["label"] for o in estados.opciones()] == [
+        "Programada", "Recogida", "En laboratorio", "Resultado en línea", "Cancelada"]
 
 
 def test_avanzar_deja_historial_y_avisa_al_recoger():
@@ -89,7 +90,7 @@ def test_una_solicitud_que_calza_con_dos_ordenes_no_mueve_ninguna():
     assert ea.cruzar(ordenes, [_informe()], MAPA) == []
 
 
-def test_validado_completo_es_resultado_listo_si_no_en_laboratorio():
+def test_validado_completo_se_guarda_aparte_aunque_se_vea_igual():
     assert ea.etapa(_informe(analitos=10, validados=10)) == "processed"
     assert ea.etapa(_informe(analitos=10, validados=7)) == "in_lab"
 

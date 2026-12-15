@@ -112,7 +112,7 @@ def _publish_and_notify(result: dict, avisar_por_chat: bool = True) -> None:
     if not updated:
         return
     orden = None
-    if result.get("request_id"):  # decisión 018: la orden pasa sola a «Resultado enviado»
+    if result.get("request_id"):  # decisión 018: la orden pasa sola a «Resultado en línea»
         try:
             orden = estados_db.orden(result["request_id"])
         except Exception:  # noqa: BLE001 — publicar no se frena por la etapa

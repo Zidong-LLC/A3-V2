@@ -1,5 +1,7 @@
 # 018 — Etapas automáticas, PDF atado a su orden, avisos por etapa y pago en Alegra
 
+> Enmendada por la 024 (15/12): las etapas se ven en cuatro y con otros nombres. Lo automático sigue igual.
+
 **Fecha:** 2026-12-11 · **Decide:** el usuario («hagamos esos procesos de forma automática»,
 «dale, hacelo»), tras la prueba de procesos del 11/12 (`docs/evidencia/prueba-2026-12-11/`).
 

@@ -14,7 +14,6 @@ from flask import Blueprint, jsonify, redirect, render_template, request, sessio
 
 from app import access
 from app import permissions as P
-from app.dashboard import REQUEST_STATUS_LABELS
 from app.services import audit_db, db, maestros_db, portal_db
 
 dashboard_client = Blueprint("dashboard_client", __name__)
@@ -79,7 +78,6 @@ def ficha_cliente(client_id):
         publicados=sum(1 for i in informes if i.get("published")),
         username=session.get("dashboard_username", ""),
         active_tab="clientes",
-        status_labels=REQUEST_STATUS_LABELS,
         motorizados=motorizados,
         motorizado_id=motorizado_id,
         historial=historial,

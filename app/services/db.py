@@ -2021,7 +2021,7 @@ def list_active_couriers(limit: int = 500) -> list[dict]:
 def get_request_with_client(request_id: str) -> dict | None:
     """La orden con su cliente, para armar el aviso al motorizado reasignado."""
     result = (_client.table("requests")
-              .select("order_number, pickup_address, scheduled_pickup_date, clients(clinic_name)")
+              .select("order_number, status, service_area, pickup_address, scheduled_pickup_date, clients(clinic_name)")
               .eq("id", request_id).limit(1).execute())
     return result.data[0] if result.data else None
 

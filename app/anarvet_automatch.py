@@ -1,7 +1,7 @@
 """Emparejamiento automático de veterinarias de Anarvet (decisión 019, 2026-12-11).
 
 Sin su código de Anarvet emparejado, las órdenes de una veterinaria no pasan solas a «En
-laboratorio» ni a «Resultado listo» (decisión 018). El botón «Emparejar automáticamente» existía,
+laboratorio» (decisión 018). El botón «Emparejar automáticamente» existía,
 pero dependía de que alguien lo apretara; ahora el mismo criterio corre también después de cada
 sync, antes del cruce de etapas.
 

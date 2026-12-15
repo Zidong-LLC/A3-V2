@@ -92,7 +92,7 @@ CLIENT_TYPE_OPTIONS = {"es_persona": "Es Persona", "empresa": "Empresa", "otro":
 VAT_REGIME_OPTIONS = {"no_responsable_iva": "No responsable de IVA", "responsable_iva": "Responsable de IVA"}
 REQUEST_PRIORITY_LABELS = {"normal": "Normal", "high": "Alta", "urgent": "Urgente"}
 REQUEST_PRIORITY_DB_MAP = {"normal": "normal", "high": "urgent", "urgent": "urgent"}
-# Una sola lista de etapas para toda la plataforma (decisión 018): vive en app/estados.py.
+# Una sola lista de etapas para toda la plataforma (decisiones 018 y 024): vive en app/estados.py.
 REQUEST_STATUS_LABELS = estados.ETIQUETAS
 PAYMENT_METHOD_LABELS = {
     "contraentrega": "Contra entrega",
@@ -116,11 +116,11 @@ SAMPLE_PROCESS_STAGES = [
     ("pending_pickup", estados.ETIQUETAS["assigned"]),
     ("picked_up", estados.ETIQUETAS["picked_up"]),
     ("in_lab", estados.ETIQUETAS["in_lab"]),
-    ("processed", estados.ETIQUETAS["processed"]),
     ("sent", estados.ETIQUETAS["sent"]),
 ]
+# Estado guardado de una muestra → carril donde se la ve (decisión 024: cuatro etapas).
+_CARRIL_MUESTRA = {"on_route": "picked_up", "received_lab": "in_lab", "processed": "in_lab", "ready_results": "in_lab"}
 SAMPLE_STATUS_DROPDOWN = [{"value": v, "label": e} for v, e in SAMPLE_PROCESS_STAGES]
-_DROPDOWN_STATUS_MAP = {"on_route": "picked_up", "ready_results": "processed"}
 
 
 _login_required = access.login_requerido
@@ -176,10 +176,8 @@ def _empty_context(error: str | None = None) -> dict:
         "clients_pages": 1,
         "clients_query": "",
         "clients_total": 0,
-        "operation_center": {"kpis": {"active_routes": 0, "assigned_total": 0,
-                                      "critical_alerts": 0, "pending_approvals": 0,
-                                      "pending_samples": 0, "received_total": 0,
-                                      "results_emitted": 0, "total_orders": 0},
+        "operation_center": {"kpis": {"active_routes": 0, "critical_alerts": 0,
+                                      "pending_approvals": 0, "total_orders": 0, "etapas": []},
                              "alerts": [], "courier_agenda": [],
                              "service_order_rows": [], "unassigned_orders": []},
         "pedidos": [],
@@ -198,6 +196,7 @@ def _empty_context(error: str | None = None) -> dict:
             "pending_manual_approvals": 0,
         },
         "request_status": {},
+        "ordenes_por_etapa": [],
         "sample_status": {},
         "requests_by_status": {},
         "service_area_counts": {},
@@ -232,7 +231,7 @@ def _empty_context(error: str | None = None) -> dict:
         "client_type_options": CLIENT_TYPE_OPTIONS,
         "vat_regime_options": VAT_REGIME_OPTIONS,
         "request_priority_options": [{"value": key, "label": value} for key, value in REQUEST_PRIORITY_LABELS.items()],
-        "request_status_options": estados.opciones_todas(),
+        "request_status_options": estados.opciones(),
         "sample_status_options": list(SAMPLE_STATUS_DROPDOWN),
         "sample_type_options": [],
         "sample_placeholder_rows": [],
@@ -463,7 +462,7 @@ def _build_client_rows(clients: list[dict], requests_rows: list[dict], samples: 
     latest_sample = {}
     for row in requests_rows:
         client_id = str(row.get("client_id") or "")
-        if client_id and client_id not in latest_request:
+        if client_id and client_id not in latest_request and pedidos_vista.es_recogida(row):
             latest_request[client_id] = row.get("status") or "-"
     for row in samples:
         client_id = str(row.get("client_id") or "")
@@ -538,7 +537,7 @@ def _build_client_rows(clients: list[dict], requests_rows: list[dict], samples: 
             "requests_count": request_count.get(client_id, 0),
             "samples_count": sample_count.get(client_id, 0),
             "latest_request_status": latest_request.get(client_id, "-"),
-            "latest_sample_status": latest_sample.get(client_id, "-"),
+            "latest_sample_status": SAMPLE_STATUS_LABELS.get(latest_sample.get(client_id), "-"),
             "pending_request_id": (pending_request_by_client or {}).get(client_id),
         })
     return rows
@@ -634,7 +633,7 @@ def _build_sample_process_lanes(samples: list[dict], events: list[dict]) -> list
             "sample_id": sample_id,
             "status": status,
             "status_label": SAMPLE_STATUS_LABELS.get(status, status),
-            "dropdown_status": _DROPDOWN_STATUS_MAP.get(status, status),
+            "dropdown_status": _CARRIL_MUESTRA.get(status, status),
             "client_name": client.get("clinic_name") or "Cliente sin nombre",
             "profile_name": assigned_item.get("name") or sample.get("test_name") or "Sin perfil",
             "profile_code": assigned_item.get("code") or sample.get("test_code") or "-",
@@ -646,14 +645,7 @@ def _build_sample_process_lanes(samples: list[dict], events: list[dict]) -> list
             "created_at": sample.get("created_at") or "-",
             "events": sample_events,
         }
-        lane_status = status
-        if lane_status == "on_route":
-            lane_status = "picked_up"
-        if lane_status == "received_lab":
-            lane_status = "in_lab"
-        if lane_status == "ready_results":
-            lane_status = "processed"
-        cards_by_status.setdefault(lane_status, []).append(card)
+        cards_by_status.setdefault(_CARRIL_MUESTRA.get(status, status), []).append(card)
 
     return [
         {"status_key": status, "label": label, "count": len(cards_by_status.get(status, [])), "cards": cards_by_status.get(status, [])}
@@ -666,7 +658,7 @@ def _request_sample_status(request_status: str | None) -> str:
         "received": "pending_pickup",
         "assigned": "pending_pickup",
         "error_pending_assignment": "pending_pickup",
-        "on_route": "on_route",
+        "on_route": "pending_pickup",
         "picked_up": "picked_up",
         "in_lab": "in_lab",
         "processed": "processed",
@@ -729,6 +721,7 @@ def _build_service_order_rows(requests_rows: list[dict], request_events: list[di
             "sample_taken_date": service_order.get("sample_taken_date") or "",
             "status": status,
             "status_label": REQUEST_STATUS_LABELS.get(status, status),
+            "etapa": estados.visible(status),
             "sample_status": _request_sample_status(status),
             "priority": request_row.get("priority") or "normal",
             "courier_name": courier.get("name") or "Sin asignar",
@@ -766,10 +759,7 @@ def _build_sample_process_lanes_with_orders(samples: list[dict], events: list[di
         if order.get("request_id") in sample_request_ids:
             continue
         status = order.get("sample_status") or "pending_pickup"
-        if status == "on_route":
-            status = "picked_up"
-        if status == "ready_results":
-            status = "processed"
+        status = _CARRIL_MUESTRA.get(status, status)
         order_code = order.get("order_number") or f"OS-{str(order.get('request_id') or '')[:8]}"
         cards_by_status.setdefault(status, []).append({
             "sample_id": f"order:{order.get('request_id')}",
@@ -777,7 +767,7 @@ def _build_sample_process_lanes_with_orders(samples: list[dict], events: list[di
             "order_number": order_code,
             "status": status,
             "status_label": SAMPLE_STATUS_LABELS.get(status, status),
-            "dropdown_status": _DROPDOWN_STATUS_MAP.get(status, status),
+            "dropdown_status": _CARRIL_MUESTRA.get(status, status),
             "client_name": order.get("clinic_name") or "Cliente sin nombre",
             "profile_name": order.get("exam_type") or "Orden de servicio",
             "profile_code": order_code,
@@ -1211,11 +1201,9 @@ def _build_operation_center(requests_rows: list[dict], samples: list[dict], appr
         for courier_name, rows in sorted(routes_by_courier.items(), key=lambda item: (item[0] != "Sin asignar", item[0]))
     ]
 
-    # KPIs operativos adicionales (estado acumulado)
-    request_status_counter = Counter((row.get("status") or "unknown") for row in requests_rows)
-    received_total = request_status_counter.get("received", 0)
-    assigned_total = request_status_counter.get("assigned", 0)
-    results_emitted = request_status_counter.get("processed", 0) + request_status_counter.get("sent", 0)
+    # Una tarjeta por etapa (decisión 024). «Recibidas» contaba las altas de clientes y «Muestras
+    # pend.» leía una tabla vacía: con 25 órdenes por recoger decía 0.
+    por_etapa = pedidos_vista.por_etapa(requests_rows)
     unassigned_orders = [
         order for order in (service_orders or [])
         if (order.get("courier_name") or "Sin asignar") == "Sin asignar"
@@ -1226,11 +1214,8 @@ def _build_operation_center(requests_rows: list[dict], samples: list[dict], appr
         "kpis": {
             "active_routes": len(route_rows),
             "pending_approvals": len(approval_rows),
-            "pending_samples": sum(sample_status.get(status, 0) for status in sample_pending_statuses),
             "critical_alerts": len(alerts),
-            "received_total": received_total,
-            "assigned_total": assigned_total,
-            "results_emitted": results_emitted,
+            "etapas": [{"etapa": e, "count": por_etapa[e]} for e in estados.RECORRIDO],
             "total_orders": len(service_orders or []),
         },
         "alerts": alerts[:8],
@@ -1504,11 +1489,11 @@ def _build_executive_panel(requests_rows: list, request_events: list) -> dict:
         "received", "assigned", "on_route", "picked_up", "in_lab", "processed", "error_pending_assignment",
     }
 
-    # Alertas: activas sin motorizado
+    # Alertas: órdenes activas sin motorizado (un alta de cliente no lleva motorizado)
     alerts = []
     for row in requests_rows:
         status = row.get("status") or ""
-        if status not in active_statuses_exec:
+        if status not in active_statuses_exec or not pedidos_vista.es_recogida(row):
             continue
         courier = row.get("couriers") if isinstance(row.get("couriers"), dict) else {}
         if not courier.get("name") and not row.get("assigned_courier_id"):
@@ -1519,10 +1504,10 @@ def _build_executive_panel(requests_rows: list, request_events: list) -> dict:
                 "status": status,
             })
 
-    # Procesadas esta semana
+    # Con el resultado en línea, de las pedidas esta semana
     processed_week = sum(
         1 for r in requests_rows
-        if r.get("status") == "processed"
+        if r.get("status") == "sent"
         and (r.get("requested_at") or "")[:10] >= week_ago_str
     )
 
@@ -1624,9 +1609,8 @@ def build_dashboard_context(billing_period: str = "auto") -> dict:
     clients_with_courier = sum(
         1 for client in clients if (_assignment_from_client(client) or {}).get("courier_id")
     )
-    active_statuses = {
-        "received", "assigned", "on_route", "picked_up", "in_lab", "processed", "error_pending_assignment",
-    }
+    por_etapa = pedidos_vista.por_etapa(requests_rows)  # solo órdenes, no las altas de clientes
+    total_ordenes = sum(por_etapa.values())
     unassigned = [row for row in requests_rows if _request_is_unassigned(row)]
     messages, catalog, profiles = leido["messages"], leido["catalog"], leido["profiles"]
     knowledge, professionals, samples = leido["knowledge"], leido["professionals"], leido["samples"]
@@ -1669,16 +1653,21 @@ def build_dashboard_context(billing_period: str = "auto") -> dict:
             "total_clients": len(clients),
             "clients_with_courier": clients_with_courier,
             "clients_without_courier": max(len(clients) - clients_with_courier, 0),
-            "active_requests": sum(1 for row in requests_rows if (row.get("status") or "") in active_statuses),
+            "active_requests": total_ordenes - por_etapa["sent"] - por_etapa["cancelled"],
             "unassigned_requests": len(unassigned),
             "sessions_tracked": len(sessions_rows),
-            "pending_pickup": sample_status.get("pending_pickup", 0),
+            "pending_pickup": por_etapa["assigned"] + por_etapa["error_pending_assignment"],
             "total_samples": len(samples),
             "catalog_tests": len(catalog),
             "catalog_profiles": len(profiles),
             "pending_manual_approvals": len(approval_rows),
         },
         "request_status": dict(Counter((row.get("status") or "unknown") for row in requests_rows)),
+        "ordenes_por_etapa": [
+            {"etapa": e, "count": por_etapa[e],
+             "pct": round(por_etapa[e] / total_ordenes * 100) if total_ordenes else 0}
+            for e in estados.VISIBLES
+        ],
         "sample_status": dict(sample_status),
         "requests_by_status": dict(Counter((row.get("status") or "unknown") for row in requests_rows)),
         "service_area_counts": dict(Counter((row.get("service_area") or "unknown") for row in requests_rows)),
@@ -1692,7 +1681,7 @@ def build_dashboard_context(billing_period: str = "auto") -> dict:
         "requests": requests_rows,
         "sessions": sessions_rows,
         "messages": messages,
-        "samples": [{**s, "dropdown_status": _DROPDOWN_STATUS_MAP.get(s.get("status"), s.get("status"))} for s in samples],
+        "samples": [{**s, "dropdown_status": _CARRIL_MUESTRA.get(s.get("status"), s.get("status"))} for s in samples],
         "sample_process_lanes": _build_sample_process_lanes_with_orders(samples, sample_events, service_order_rows),
         "service_order_rows": service_order_rows,
         "clients_rows": _build_client_rows(clients, requests_rows, samples, knowledge, pending_request_by_client, professionals),
@@ -1716,7 +1705,7 @@ def build_dashboard_context(billing_period: str = "auto") -> dict:
         "client_type_options": CLIENT_TYPE_OPTIONS,
         "vat_regime_options": VAT_REGIME_OPTIONS,
         "request_priority_options": [{"value": key, "label": value} for key, value in REQUEST_PRIORITY_LABELS.items()],
-        "request_status_options": estados.opciones_todas(),
+        "request_status_options": estados.opciones(),
         "sample_status_options": list(SAMPLE_STATUS_DROPDOWN),
         "sample_type_options": sorted({row.get("sample") or row.get("sample_type") for row in catalog if row.get("sample") or row.get("sample_type")}),
         "sample_placeholder_rows": [],
@@ -2558,19 +2547,27 @@ def update_request_operation():
             response_payload["pickup_address"] = address
         if "assigned_courier_id" in payload:
             courier_id = str(payload.get("assigned_courier_id") or "").strip() or None
-            db.update_request(request_id, {"assigned_courier_id": courier_id})
-            event_payload["assigned_courier_id"] = courier_id
-            response_payload["assigned_courier_id"] = courier_id
+            fila = _safe_fetch(lambda: db.get_request_with_client(request_id), None) or {}
+            # Decisión 024: con motorizado la orden queda «Programada» sola; sin él, «Sin motorizado».
+            cambios = {"assigned_courier_id": courier_id, **estados.segun_motorizado(fila, courier_id)}
+            db.update_request(request_id, cambios)
+            event_payload.update(cambios)
+            response_payload.update(cambios)
+            if cambios.get("status") and cambios["status"] != fila.get("status"):
+                response_payload["status_label"] = estados.etiqueta(cambios["status"])
+                db.create_request_event(request_id, "dashboard_status_update", {
+                    "status": cambios["status"], "status_label": response_payload["status_label"],
+                    "updated_by": event_payload["updated_by"], "source": "asignación de motorizado",
+                    "updated_at": event_payload["updated_at"]})
             # Aviso al motorizado por Chatwoot (decision 2026-08-31): reasignar desde la
             # plataforma tambien avisa, con los datos de la orden. Nunca frena el update.
             if courier_id:
-                fila = _safe_fetch(lambda: db.get_request_with_client(request_id), None)
-                cliente = (fila or {}).get("clients") or {}
+                cliente = fila.get("clients") or {}
                 notify_assignment(courier_id,
-                                  order_number=(fila or {}).get("order_number") or "",
+                                  order_number=fila.get("order_number") or "",
                                   clinic=cliente.get("clinic_name") or "",
-                                  address=(fila or {}).get("pickup_address") or "",
-                                  fecha=(fila or {}).get("scheduled_pickup_date") or "",
+                                  address=fila.get("pickup_address") or "",
+                                  fecha=cambios.get("scheduled_pickup_date") or fila.get("scheduled_pickup_date") or "",
                                   reasignada=True)
         if "scheduled_pickup_date" in payload:
             date_val = _sanitize_text(payload.get("scheduled_pickup_date"), 30)
@@ -2999,12 +2996,12 @@ def update_sample_status():
                 "sample_id": sample_id,
                 "event_type": "dashboard_status_update",
                 "event_payload": {"status": status, "status_label": SAMPLE_STATUS_LABELS.get(status, status),
-                "dropdown_status": _DROPDOWN_STATUS_MAP.get(status, status), "updated_by": session.get("dashboard_username") or "operator", "source": "dashboard_muestras", "persistence_mode": persistence_mode, "created_from_seed": created_from_seed, "status_db": status_db, "updated_at": now_iso},
+                "dropdown_status": _CARRIL_MUESTRA.get(status, status), "updated_by": session.get("dashboard_username") or "operator", "source": "dashboard_muestras", "persistence_mode": persistence_mode, "created_from_seed": created_from_seed, "status_db": status_db, "updated_at": now_iso},
             }])
     except Exception:
         return jsonify({"error": "Unable to update sample status"}), 503
     return jsonify({"ok": True, "sample_id": sample_id, "status": status, "status_label": SAMPLE_STATUS_LABELS.get(status, status),
-            "dropdown_status": _DROPDOWN_STATUS_MAP.get(status, status), "persistence_mode": persistence_mode, "created_from_seed": created_from_seed})
+            "dropdown_status": _CARRIL_MUESTRA.get(status, status), "persistence_mode": persistence_mode, "created_from_seed": created_from_seed})
 
 
 def _geocode_address(address: str) -> tuple[float, float] | None:

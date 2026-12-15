@@ -9,16 +9,21 @@ Solo recogidas: las altas de cliente nuevo y los escalados a contabilidad tambi�
 `requests`, pero no son órdenes. Las órdenes anteriores a que el portal y «Nueva Orden»
 abrieran pedido (29/10) quedan en un grupo «Órdenes sin pedido».
 """
+from collections import Counter
+
+from app import estados
+
 CANALES = {"portal": "Portal del cliente", "manual": "Cargado en el laboratorio",
            "telegram": "Chat", "chatwoot": "Chat", "whatsapp": "WhatsApp"}
-ESTADOS = {"abierto": "Abierto", "cerrado": "Cerrado sin facturar", "facturado": "Facturado"}
+# «Facturado» solo con la factura emitida: `facturado` en la base quiere decir que ya tiene borrador.
+ESTADOS = {"abierto": "Abierto", "cerrado": "Cerrado sin facturar", "facturado": "Factura en borrador"}
 MAX_SUELTAS = 150
 # Estado del pago en línea (tabla pedido_payments) → cómo se lee en el encabezado del pedido.
 PAGOS = {"approved": "Pagado en línea", "pending": "Link enviado, sin pagar", "declined": "Pago rechazado",
          "error": "Pago con error", "voided": "Pago anulado", "mismatch": "Pagó un monto distinto"}
 FACTURA_EMITIDA = ("open", "closed", "paid")
 # Órdenes que todavía esperan al laboratorio. Si su cliente no tiene código de Anarvet emparejado,
-# no pasan solas a «En laboratorio» ni a «Resultado listo» (decisiones 018 y 019): se avisa en la fila.
+# no pasan solas a «En laboratorio» (decisiones 018 y 019): se avisa en la fila.
 ESPERAN_LABORATORIO = ("received", "error_pending_assignment", "assigned", "on_route", "picked_up", "in_lab")
 
 
@@ -49,6 +54,12 @@ def _cobro_efectivo(pedido: dict) -> dict | None:
 
 def es_recogida(fila: dict) -> bool:
     return (fila.get("service_area") or "route_scheduling") == "route_scheduling"
+
+
+def por_etapa(filas: list[dict]) -> Counter:
+    """Cuántas órdenes hay en cada etapa visible. Un alta de cliente vive en la misma tabla pero
+    no es una orden: contarla hacía que el Panel mostrara «Sin motorizado» de más."""
+    return Counter(estados.visible(fila.get("status")) for fila in filas if es_recogida(fila))
 
 
 def _marcar_sin_anarvet(filas: list[dict], emparejados: set | None) -> None:
@@ -86,6 +97,10 @@ def agrupar(pedidos: list[dict], filas: list[dict], pagos: dict | None = None,
         factura = (facturas or {}).get(str(pedido.get("alegra_invoice_id") or "")) or {}
         pedido["emitida"] = bool(factura.get("is_stamped") or factura.get("status") in FACTURA_EMITIDA)
         pedido["factura_numero"] = factura.get("number") if pedido["emitida"] else None
+        if pedido["emitida"]:
+            pedido["estado"] = "Facturado"
+        for fila in pedido["filas"]:  # decisión 024: «que se vea que está facturado», junto a la etapa
+            fila["facturada"], fila["factura_numero"] = pedido["emitida"], pedido["factura_numero"]
     # Los abiertos primero (alguien tiene que mirarlos) y después del más nuevo al más viejo.
     ordenados = sorted(pedidos, key=lambda p: p.get("created_at") or "", reverse=True)
     ordenados.sort(key=lambda p: p.get("status") != "abierto")

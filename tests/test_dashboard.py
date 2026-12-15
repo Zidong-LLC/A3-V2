@@ -87,7 +87,7 @@ def test_dashboard_renders_operational_overview_after_login(monkeypatch):
     body = response.get_data(as_text=True)
     assert "Panel Ejecutivo" in body
     assert "CRM Operativo" in body
-    assert "Solicitudes activas" in body
+    assert "Órdenes activas" in body  # decisión 024: cuenta órdenes, ya no altas de clientes
 
 
 def test_dashboard_api_returns_context_for_authenticated_user(monkeypatch):
@@ -114,9 +114,8 @@ def test_operation_center_page_renders_daily_workbench(monkeypatch):
     context = _base_context(
         summary={"active_requests": 2, "pending_manual_approvals": 1},
         operation_center={
-            "kpis": {"active_routes": 2, "pending_approvals": 1, "pending_samples": 3,
-                     "critical_alerts": 1, "assigned_total": 2, "received_total": 1,
-                     "results_emitted": 0, "total_orders": 1},
+            "kpis": {"active_routes": 2, "pending_approvals": 1, "critical_alerts": 1, "total_orders": 1,
+                     "etapas": [{"etapa": "assigned", "count": 3}]},
             "alerts": [{"level": "warning", "title": "Ruta sin asignar", "detail": "Clinica Norte requiere motorizado."}],
             "unassigned_orders": [{"clinic_name": "Clinica Norte", "status_label": "Recibida", "address": "Calle 1"}],
             "courier_agenda": [{"courier_name": "Sin asignar", "count": 1, "routes": [{"clinic_name": "Clinica Norte", "status_label": "Recibida", "address": "Calle 1"}]}],
@@ -138,6 +137,7 @@ def test_operation_center_page_renders_daily_workbench(monkeypatch):
     assert "Ordenes del dia" in body
     assert "OS-77" in body and "Toby" in body
     assert "Agenda operativa" in body
+    assert "<strong>3</strong><span>Programadas</span>" in body
 
 
 def test_operation_center_groups_active_routes_by_courier():

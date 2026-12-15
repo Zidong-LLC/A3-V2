@@ -14,9 +14,11 @@ from app.services import db, pagos_db, portal_db
 # regla de dinero (ERR-097). Se reexportan para no romper los imports existentes.
 from app.orders import PAYMENT_METHOD_OPTIONS, resolve_catalog_selection  # noqa: F401
 
-# Las mismas etapas que ve A3 (decisión 018, app/estados.py), con un solo cambio de palabras
+# Las mismas etapas que ve A3 (decisiones 018 y 024, app/estados.py), con un solo cambio de palabras
 # para el cliente: «Sin motorizado» le dice poco a la veterinaria.
 REQUEST_STATUS_LABELS = {**estados.ETIQUETAS, "error_pending_assignment": "En asignación de motorizado"}
+# Para el filtro de la lista: cada etapa una sola vez.
+REQUEST_STATUS_OPTIONS = [(clave, REQUEST_STATUS_LABELS[clave]) for clave in estados.VISIBLES]
 
 # Avance de la orden: reemplaza al tracking GPS (sin LiveConnect no hay fuente de
 # posición). El cliente ve en qué punto del recorrido está su muestra.
@@ -44,7 +46,7 @@ def build_status_progress(status: str) -> list[dict]:
     """Pasos del recorrido marcando los ya cumplidos según el estado actual."""
     if status in REQUEST_STATUS_OFF_FLOW:
         return []
-    status = {"received": "assigned", "on_route": "assigned"}.get(status, status)  # etapas viejas
+    status = estados.visible(status)
     keys = [key for key, _ in REQUEST_STATUS_FLOW]
     current = keys.index(status) if status in keys else -1
     return [
@@ -64,7 +66,8 @@ def build_timeline(events: list[dict]) -> list[dict]:
     """Eventos visibles para el cliente, del más reciente al más antiguo.
 
     Solo se expone el estado nuevo del payload: el resto del `event_payload`
-    lleva datos internos que no deben salir del laboratorio.
+    lleva datos internos que no deben salir del laboratorio. Dos cambios seguidos que se
+    ven como la misma etapa salen una sola vez, con la fecha en que se llegó a ella.
     """
     timeline = []
     for event in events:
@@ -73,17 +76,20 @@ def build_timeline(events: list[dict]) -> list[dict]:
             continue
         payload = event.get("event_payload") or {}
         new_status = payload.get("status") if isinstance(payload, dict) else None
+        etapa = REQUEST_STATUS_LABELS.get(new_status, new_status or "")
+        if etapa and timeline and timeline[-1]["status_label"] == etapa:
+            timeline.pop()
         timeline.append({
             "label": label,
             "created_at": event.get("created_at") or "",
-            "status_label": REQUEST_STATUS_LABELS.get(new_status, new_status or ""),
+            "status_label": etapa,
         })
     return timeline
 
 
 def with_result_step(progress: list[dict], request_id: str, client_id: str) -> list[dict]:
     """Marca la línea completa cuando ya se le publicó el informe (decisión 018: antes agregaba un
-    sexto paso «Resultado disponible», que sobra desde que «Resultado enviado» significa publicado).
+    paso «Resultado disponible», que sobra desde que el último, «Resultado en línea», es eso).
 
     Va acá y no dentro de `build_status_progress` a propósito: esa función es pura y su
     contrato está fijado por tests. El recorrido de la muestra (recibida → … → enviada) es
@@ -97,7 +103,7 @@ def with_result_step(progress: list[dict], request_id: str, client_id: str) -> l
             {"request_id": request_id}, client_id=client_id, only_published=True, limit=1)
     except Exception:
         return progress
-    if publicados:  # decisión 018: «Resultado enviado» ya es «publicado»; no hace falta un sexto paso
+    if publicados:
         for paso in progress:
             paso["done"], paso["current"] = True, False
         progress[-1]["done"], progress[-1]["current"] = False, True
@@ -115,10 +121,12 @@ def client_requests_page():
         "date_to": (request.args.get("date_to") or "").strip(),
     }
     # Un estado desconocido devolvería vacío sin explicación: se descarta.
-    if filters["status"] not in REQUEST_STATUS_LABELS:
+    if filters["status"] not in estados.VISIBLES:
         filters["status"] = ""
+    # «Programada» busca también los valores guardados que se ven como esa etapa (decisión 024).
     requests_list = portal_db.list_client_requests(
-        session["portal_client_id"], filters=filters
+        session["portal_client_id"],
+        filters={**filters, "status": estados.valores(filters["status"]) if filters["status"] else ""},
     )
     try:  # estado del pago en línea de cada orden; si falla, la lista sale igual
         pagos = pagos_db.por_pedidos([r.get("pedido_id") for r in requests_list])
@@ -129,6 +137,7 @@ def client_requests_page():
         requests=requests_list,
         filters=filters,
         status_labels=REQUEST_STATUS_LABELS,
+        status_options=REQUEST_STATUS_OPTIONS,
         active_tab="solicitudes",
         pagos=pagos,
         pago_nuevo=session.pop("portal_pago", None),

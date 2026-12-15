@@ -198,7 +198,7 @@ def list_client_requests(
     if filters.get("order_number"):
         query = query.ilike("order_number", f"%{filters['order_number']}%")
     if filters.get("status"):
-        query = query.eq("status", filters["status"])
+        query = query.in_("status", filters["status"])
     if _fecha(filters.get("date_from")):
         query = query.gte("requested_at", filters["date_from"])
     if _fecha(filters.get("date_to")):

@@ -4,8 +4,8 @@ En la prueba del 11/12 ninguno de los 9 resultados subidos estaba atado a su ord
 sube no escribe el número. Anarvet nombra el archivo «número de solicitud + paciente»
 («1109272279 Kookie.pdf») y la carga ya pone ese nombre en la fila; acá se le saca el número
 y se busca, entre las órdenes de la veterinaria elegida que esperan resultado, la de ese
-paciente. Si hay una sola, queda atada; si hay varias, gana la que ya está «Resultado
-listo» (Anarvet la validó); si sigue habiendo dudas, no se ata: nunca se adivina.
+paciente. Si hay una sola, queda atada; si hay varias, gana la que Anarvet ya validó
+(`processed`); si sigue habiendo dudas, no se ata: nunca se adivina.
 
 Desde el 15/12 el paciente, el propietario y la fecha salen del propio informe
 (app/datos_informe.py): con la fecha impresa, la orden además tiene que calzar como la exige el

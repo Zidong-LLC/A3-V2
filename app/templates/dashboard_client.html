@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='os-kit.css') }}?v=9">
-  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}?v=23">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}?v=24">
   <link rel="stylesheet" href="{{ url_for('static', filename='portal.css') }}?v=11">
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
 </head>
@@ -141,7 +141,7 @@
           <td>{{ s.patient_name or '—' }}</td>
           <td>{{ s.exam_type or '—' }}</td>
           <td>{{ (s.couriers or {}).name or 'Sin asignar' }}</td>
-          <td><span class="status-badge status-{{ s.status }}">{{ status_labels.get(s.status, s.status) }}</span></td>
+          <td><span class="status-badge status-{{ s.status | etapa_visible }}">{{ s.status | etapa }}</span></td>
         </tr>
         {% else %}
         <tr><td colspan="6" class="muted-text">Sin solicitudes registradas.</td></tr>

@@ -16,7 +16,7 @@ from app import estados
 
 _STATUS_EVENT_TYPES = {"status_updated", "dashboard_status_update"}
 _TERMINAL_STATUSES = {"processed", "sent"}
-_STAGE_LABELS = {clave: estados.ETIQUETAS[clave] for clave in estados.RECORRIDO}  # decisión 018
+_STAGE_LABELS = {clave: estados.ETIQUETAS[clave] for clave in estados.RECORRIDO}  # decisión 024
 
 
 def _parse_ts(value) -> datetime | None:
@@ -61,13 +61,17 @@ def build_tat_and_trends(requests_rows: list[dict], request_events: list[dict], 
         if not requested_at or not events:
             continue
 
-        # Etapas: delta entre el evento anterior (o la creación) y cada estado.
-        prev_ts = requested_at
+        # Etapas: delta entre la etapa anterior (o la creación) y cada una. Dos estados que se ven
+        # como la misma etapa cuentan una sola vez, desde que se llegó a ella.
+        prev_ts, anterior = requested_at, None
         for ts, status in events:
+            etapa = estados.visible(status)
+            if etapa == anterior:
+                continue
             delta_h = (ts - prev_ts).total_seconds() / 3600
-            if status in _STAGE_LABELS and delta_h >= 0:
-                stage_acc[status].append(delta_h)
-            prev_ts = ts
+            if etapa in _STAGE_LABELS and delta_h >= 0:
+                stage_acc[etapa].append(delta_h)
+            prev_ts, anterior = ts, etapa
 
         # TAT: creación → PRIMER evento terminal (processed o sent).
         terminal = next(((ts, st) for ts, st in events if st in _TERMINAL_STATUSES), None)

@@ -30,7 +30,7 @@ from app.dashboard_maestros import dashboard_maestros
 from app.dashboard_ordenes import dashboard_ordenes
 from app.dashboard_cobro import dashboard_cobro
 from app.dashboard_sistema import dashboard_sistema
-from app import access, asesor, motorizado_chat, privacidad
+from app import access, asesor, estados, motorizado_chat, privacidad
 from app.pagos import pagos_bp
 from app.portal import portal_bp
 from app.text import money, short_datetime
@@ -60,6 +60,10 @@ app.config.update(SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_HTTPONLY=True,
 # `app.text.money` es una utilidad de formato pura, no lógica de negocio.
 app.jinja_env.filters["money"] = money
 app.jinja_env.filters["fecha_corta"] = short_datetime
+# Etapa de una orden con su nombre, y la que se ve para un valor guardado (decisión 024).
+app.jinja_env.filters["etapa"] = estados.etiqueta
+app.jinja_env.filters["etapa_visible"] = estados.visible
+app.jinja_env.filters["etapa_plural"] = estados.en_plural
 app.register_blueprint(platform_api)
 app.register_blueprint(dashboard)
 app.register_blueprint(dashboard_results)

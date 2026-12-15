@@ -33,7 +33,7 @@
   <div class="card-head"><h3>Datos de la solicitud</h3></div>
   <div class="portal-detail-grid">
     <div><span>N° orden</span><strong>{{ order.order_number or '—' }}</strong></div>
-    <div><span>Estado</span><strong><span class="status-badge status-{{ order.status }}">{{ status_labels.get(order.status, order.status) }}</span></strong></div>
+    <div><span>Estado</span><strong><span class="status-badge status-{{ order.status | etapa_visible }}">{{ status_labels.get(order.status, order.status) }}</span></strong></div>
     <div><span>Fecha de solicitud</span><strong>{{ (order.requested_at or '—')[:10] }}</strong></div>
     <div><span>Retiro programado</span><strong>{{ (order.scheduled_pickup_date or '—')[:10] }}</strong></div>
     <div><span>Paciente</span><strong>{{ order.patient_name or '—' }}</strong></div>

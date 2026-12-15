@@ -50,8 +50,18 @@
   document.querySelectorAll('.request-address-input').forEach((input) => {
     input.addEventListener('change', async () => { const flag = input.parentElement.querySelector('.save-flag'); try { await postJsonSafe('/api/dashboard/request-operation', {request_id: input.dataset.requestId, pickup_address: input.value}); if (flag) flag.textContent = 'Guardado'; } catch (err) { if (flag) flag.textContent = err.message; } });
   });
+  // Al asignar o quitar el motorizado la orden cambia de etapa sola: se refleja en la misma fila.
+  const reflejarEtapa = (fila, datos) => {
+    const etapa = fila?.querySelector('.request-status-select');
+    if (etapa && datos.status) {
+      if (![...etapa.options].some((o) => o.value === datos.status)) etapa.add(new Option(datos.status_label || datos.status, datos.status), 0);
+      etapa.value = datos.status;
+    }
+    const fecha = fila?.querySelector('.request-date-input');
+    if (fecha && datos.scheduled_pickup_date) fecha.value = datos.scheduled_pickup_date;
+  };
   document.querySelectorAll('.request-courier-select').forEach((select) => {
-    select.addEventListener('change', async () => { const flag = select.parentElement.querySelector('.save-flag'); try { await postJsonSafe('/api/dashboard/request-operation', {request_id: select.dataset.requestId, assigned_courier_id: select.value}); if (flag) flag.textContent = 'Guardado'; } catch (err) { if (flag) flag.textContent = err.message; } });
+    select.addEventListener('change', async () => { const flag = select.parentElement.querySelector('.save-flag'); try { const datos = await postJsonSafe('/api/dashboard/request-operation', {request_id: select.dataset.requestId, assigned_courier_id: select.value}); reflejarEtapa(select.closest('tr'), datos); if (flag) flag.textContent = 'Guardado'; } catch (err) { if (flag) flag.textContent = err.message; } });
   });
   document.querySelectorAll('.request-date-input').forEach((input) => {
     input.addEventListener('change', async () => { const flag = input.parentElement.querySelector('.save-flag'); try { await postJsonSafe('/api/dashboard/request-operation', {request_id: input.dataset.requestId, scheduled_pickup_date: input.value}); if (flag) flag.textContent = 'Guardado'; } catch (err) { if (flag) flag.textContent = err.message; } });

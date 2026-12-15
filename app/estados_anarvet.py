@@ -7,9 +7,9 @@ La plataforma ya lee Anarvet cada hora (cron de Render). Después de cada lectur
 - mismo paciente (sin tildes, mayúsculas ni signos) y, si los dos lo tienen, propietario compatible,
 - solicitud dentro de los VENTANA_DIAS siguientes a la orden (un día antes también cuenta).
 
-Si la solicitud existe, la orden está «En laboratorio» (y por eso también fue recogida); si
-Anarvet ya validó todos sus analitos, «Resultado listo». Si una solicitud calza con más de una
-orden, no se mueve ninguna: nunca se adivina. Solo avanza, nunca retrocede.
+Si la solicitud existe, la orden está «En laboratorio» (y por eso también fue recogida); cuando
+Anarvet valida todos sus analitos se guarda `processed`, que se ve igual (decisión 024). Si una
+solicitud calza con más de una orden, no se mueve ninguna: nunca se adivina. Solo avanza.
 """
 import logging
 import re

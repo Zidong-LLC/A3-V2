@@ -21,6 +21,10 @@ class _FakeQuery:
         self.rec.setdefault("ilike", []).append((col, val))
         return self
 
+    def in_(self, col, val):
+        self.rec.setdefault("in", []).append((col, val))
+        return self
+
     def filter(self, col, operador, val):
         self.rec.setdefault(operador, []).append((col, val))
         return self
@@ -67,10 +71,11 @@ def test_patient_and_order_number_use_partial_match():
     assert ("order_number", "%A3-0004%") in rec["ilike"]
 
 
-def test_status_uses_exact_match_and_dates_bound_the_range():
-    rec = _capture({"status": "assigned", "date_from": "2026-07-01", "date_to": "2026-07-31"})
+def test_status_matches_every_stored_value_of_the_stage_and_dates_bound_the_range():
+    # Decisión 024: «Programada» agrupa tres valores guardados y el filtro los trae a todos.
+    rec = _capture({"status": ["assigned", "received"], "date_from": "2026-07-01", "date_to": "2026-07-31"})
 
-    assert ("status", "assigned") in rec["eq"]
+    assert ("status", ["assigned", "received"]) in rec["in"]
     assert ("requested_at", "2026-07-01") in rec["gte"]
     # El día final se incluye completo, no se corta a medianoche.
     assert ("requested_at", "2026-07-31T23:59:59") in rec["lte"]

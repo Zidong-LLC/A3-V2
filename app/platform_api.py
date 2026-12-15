@@ -262,8 +262,7 @@ def platform_anarvet_sync():
 
     # Decisión 019: primero se emparejan solas las veterinarias nuevas inequívocas, así sus
     # órdenes avanzan en esta misma corrida. Decisión 018: con lo recién leído, las órdenes
-    # abiertas avanzan solas de etapa (Recogida / En laboratorio / Resultado listo). Ninguna de
-    # las dos frena el sync si falla.
+    # abiertas avanzan solas a «En laboratorio». Ninguna de las dos frena el sync si falla.
     from app import anarvet_automatch, estados_anarvet
 
     emparejamiento = anarvet_automatch.aplicar()

@@ -14,7 +14,7 @@
     <input class="cell-input" name="order_number" value="{{ filters.order_number }}" placeholder="N° orden">
     <select class="cell-input" name="status">
       <option value="">Todos los estados</option>
-      {% for key, label in status_labels.items() %}
+      {% for key, label in status_options %}
       <option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
@@ -35,7 +35,7 @@
           <td>{{ r.exam_type or '—' }}</td>
           <td>{{ (r.scheduled_pickup_date or '—')[:10] }}</td>
           <td>{{ (r.couriers or {}).name or 'Por asignar' }}</td>
-          <td><span class="status-badge status-{{ r.status }}">{{ status_labels.get(r.status, r.status) }}</span></td>
+          <td><span class="status-badge status-{{ r.status | etapa_visible }}">{{ status_labels.get(r.status, r.status) }}</span></td>
           {% set pago = pagos.get(r.pedido_id) if r.pedido_id else None %}
           <td>{% if pago and pago.status == 'approved' %}<span class="status-badge status-processed">Pagado</span>
             {% elif pago and pago.url %}<a class="primary-btn small" href="{{ pago.url }}" target="_blank" rel="noopener"><i data-lucide="credit-card"></i>Pagar</a>

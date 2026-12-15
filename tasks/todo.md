@@ -2361,6 +2361,14 @@ cargas 57:56–1:01:27 · resultados en tanda 42:18–55:42 · estados 38:27–4
   quedaron con sus tres datos y atados a A3-2026-013…018 (mismo paciente y propietario en las seis). Mirado en el
   navegador, escritorio y celular. Suite 2564
 **C. Estados** — menos y automáticos, con «Facturado» a la vista
+- [x] C1. Cuatro etapas en todas las pantallas (`app/estados.py`): Programada, Recogida, En laboratorio,
+      Resultado en línea. Sin migración: los valores guardados no cambian
+- [x] C2. «Sin motorizado» se pone y se saca sola al asignar o quitar el motorizado (queda con fecha)
+- [x] C3. «Facturada» al lado de la etapa, solo con la factura emitida; con borrador, «Factura en borrador»
+- [x] C4. Panel y Operación cuentan órdenes (sumaban altas de clientes y «Sin recoger» decía 0 con 21 pendientes)
+- [x] C5. Portal: filtro, recorrido e historial con las cuatro etapas
+- **Resultado C (15/12):** decisión 024. Mirado en el navegador sobre una copia que no escribe: Panel, Operación,
+  Pedidos, ficha, portal y celular. Asignar y quitar el motorizado mueve la etapa en pantalla. Suite 2595
 **D. Emisión DIAN para todos** — dejarla lista; encenderla es una decisión con fecha (A3: «hasta que realmente lo
 vayamos a usar»)
 **E. Chat** — al final: ERR-207 y la causa de fondo
