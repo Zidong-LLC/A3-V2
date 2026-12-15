@@ -516,6 +516,7 @@
                   <span class="courier-dot" style="background: {{ row.color }}"></span>
                   <strong>{{ row.name }}</strong>
                   {% endif %}
+                  {% if row.numero %}<span class="mot-zona-badge" title="Identifica al motorizado en las cargas por archivo. No cambia.">ID {{ row.numero }}</span>{% endif %}
                   {% if row.zone_number %}<span class="mot-zona-badge">Zona {{ row.zone_number }}</span>{% endif %}
                 </div>
 

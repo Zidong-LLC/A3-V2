@@ -10,7 +10,7 @@ from app import imports, imports_exportar, imports_plantillas
 from app import imports_archivo as archivo
 from app.main import app
 
-TIPOS = ["precios", "clientes", "portafolio", "motorizados"]
+TIPOS = ["portafolio", "clientes", "motorizados"]
 
 
 def _xlsx(hojas) -> bytes:
@@ -47,7 +47,7 @@ def test_se_lee_la_hoja_que_tiene_los_datos_aunque_no_sea_la_primera():
                   ("Precios", [["Código", "Examen", "Precio Venta"], [1101, "Cuadro Hemático", "$ 14.000"]])])
     enc, filas = archivo.leer_tabla(data, "precios.xlsx")
     assert enc == ["Código", "Examen", "Precio Venta"] and filas == [["1101", "Cuadro Hemático", "$ 14.000"]]
-    assert archivo.detectar_tipo(enc, TIPOS) == "precios"
+    assert archivo.detectar_tipo(enc, TIPOS) == "portafolio"
 
 
 def test_un_csv_sin_titulo_se_lee_igual_que_antes():
@@ -77,17 +77,17 @@ def test_una_sede_nombrada_se_completa_y_otra_sede_del_mismo_nit_no_es_repetida(
     assert [(c["id"], c["cambios"]) for c in plan["actualizar"]] == [("s1", {"zone": "Usaquén"}), ("s2", {"zone": "Bosa"})]
 
 
-def test_sin_sede_reconocible_solo_se_completa_el_correo_como_antes():
+def test_sin_sede_reconocible_solo_se_completa_el_correo_y_se_avisa():
     filas = _filas("nombre,nit,correo,direccion\nClub Animals,900111,f@club.co,Cl 9\n", "clientes")
     plan = imports.plan_clientes(filas, SEDES, lambda a, b: False)
-    assert plan["crear"] == [] and plan["errores"] == []
+    assert plan["crear"] == [] and len(plan["errores"]) == 1 and "es de 2 sedes" in plan["errores"][0]
     assert [c["cambios"] for c in plan["actualizar"]] == [{"email": "f@club.co"}, {"email": "f@club.co"}]
 
 
 def test_zona_y_factura_electronica_se_crean_y_se_actualizan():
     filas = _filas("nombre,nit,zona,factura electronica\nVet Nueva,901000,Kennedy,si\nVet Vieja,902000,Suba,no\n", "clientes")
     vieja = {"id": "v1", "clinic_name": "Vet Vieja", "tax_id": "902000", "zone": "", "electronic_invoice": True}
-    plan = imports.plan_clientes(filas, [vieja], _coincide, actualizar=True)
+    plan = imports.plan_clientes(filas, [vieja], _coincide)
     assert plan["crear"] == [{"clinic_name": "Vet Nueva", "tax_id": "901000", "zone": "Kennedy", "electronic_invoice": True}]
     assert plan["actualizar"][0]["cambios"] == {"zone": "Suba", "electronic_invoice": False}
 
@@ -96,6 +96,7 @@ def test_una_celda_de_factura_que_no_se_entiende_se_ignora():
     filas = _filas("nombre,nit,factura electronica\nVet X,903000,tal vez\n", "clientes")
     plan = imports.plan_clientes(filas, [], _coincide)
     assert plan["crear"] == [{"clinic_name": "Vet X", "tax_id": "903000"}]
+    assert "tal vez" in plan["errores"][0], "y se dice cuál no se entendió"
 
 
 def test_la_exportacion_de_clientes_trae_zona_y_factura_y_vuelve_a_entrar():
@@ -113,13 +114,12 @@ def test_la_exportacion_de_clientes_trae_zona_y_factura_y_vuelve_a_entrar():
 
 def test_la_exportacion_del_catalogo_completo_tiene_las_columnas_del_portafolio():
     with patch("app.imports_exportar.db.list_catalog_tests", return_value=[{"code": "1101", "name": "Hemograma", "price": 14000, "category": "Hematología", "species": "ambos", "sample": "EDTA"}]), \
-            patch("app.imports_exportar.db.list_catalog_profiles", return_value=[{"code": "101", "name": "Perfil I", "price": 30000, "category": "Perfiles", "species": "canino"}]):
+            patch("app.imports_exportar.db.list_catalog_profiles", return_value=[{"code": "101", "name": "Perfil I", "price": 30000, "category": "Perfiles", "species": "canino", "description": "ALT, AST"}]):
         texto = imports_exportar.exportar("portafolio")
     enc, filas = archivo.leer_tabla(texto.encode("utf-8"), "p.csv")
-    assert enc == ["codigo", "nombre", "precio", "tipo", "categoria", "especie", "muestra"]
+    assert enc == ["codigo", "nombre", "precio", "tipo", "categoria", "especie", "muestra", "incluye"]
     assert [f[3] for f in filas] == ["analisis", "perfil"]
-    # Con categoría y muestra se reconoce como portafolio: los códigos existentes quedan «sin
-    # cambios» y los nuevos se crean. Para cambiar precios se elige «Precios» en el desplegable.
+    assert [f[6:] for f in filas] == [["EDTA", ""], ["", "ALT, AST"]]
     assert archivo.detectar_tipo(enc, TIPOS) == "portafolio"
 
 
@@ -146,7 +146,7 @@ def test_la_plantilla_es_excel_con_desplegables_y_dos_filas_de_ejemplo():
     data = imports_plantillas.plantilla_xlsx("clientes", ["Javier", "Luis"])
     libro = load_workbook(io.BytesIO(data))
     hoja = libro["Clientes"]
-    assert [c.value for c in hoja[1]] == ["nombre", "nit", "telefono", "direccion", "zona", "municipio", "correo", "factura electronica", "motorizado"]
+    assert [c.value for c in hoja[1]] == ["nombre", "nit", "telefono", "direccion", "zona", "municipio", "correo", "factura electronica", "motorizado", "activo"]
     assert hoja.max_row == 3 and libro.sheetnames == ["Clientes", "Cómo usar"]
     formulas = [dv.formula1 for dv in hoja.data_validations.dataValidation]
     assert '"si,no"' in formulas and '"Javier,Luis"' in formulas
@@ -165,5 +165,5 @@ def test_las_rutas_de_plantilla_devuelven_excel_y_csv_a_pedido():
     with patch("app.dashboard_import.db.list_active_couriers", return_value=[{"name": "Javier"}]):
         r = c.get("/cargas/plantilla/clientes")
     assert r.status_code == 200 and r.data[:2] == b"PK" and 'plantilla-clientes.xlsx' in r.headers["Content-Disposition"]
-    r = c.get("/cargas/plantilla/precios?formato=csv")
-    assert r.status_code == 200 and r.get_data(as_text=True).startswith("﻿codigo;precio")
+    r = c.get("/cargas/plantilla/portafolio?formato=csv")
+    assert r.status_code == 200 and r.get_data(as_text=True).startswith("﻿codigo;nombre;precio")

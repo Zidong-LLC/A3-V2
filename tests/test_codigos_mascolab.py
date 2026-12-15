@@ -3,9 +3,10 @@ distintos con precio propio y se quedan así: «2457» es Punto Final y «2457-1
 Antes, escribir «2457-1» cargaba el 2457, con el precio equivocado."""
 import pytest
 
-from app import catalog, imports
+from app import catalog
 from app import imports_archivo as archivo
 from app.detectors import _profile_codes_from_text
+from app.imports_catalogo import plan_catalogo
 from app.imports_contenido import separar_codigo
 
 CATALOGO = [
@@ -58,5 +59,5 @@ def test_la_carga_de_precios_no_confunde_un_codigo_con_guion():
     assert separar_codigo("2457 - Chlamydophila") == ("2457", "Chlamydophila")
     enc, filas = archivo.leer_tabla(b"2457;157000\n2457-1;224000\n1701;12000\n", "lista.csv")
     assert enc == ["codigo", "precio"] and ["2457-1", "224000"] in filas
-    plan = imports.plan_precios(archivo.filas_con_mapa(filas, archivo.mapa_automatico(enc, "precios")), CATALOGO, [])
+    plan = plan_catalogo(archivo.filas_con_mapa(filas, archivo.mapa_automatico(enc, "portafolio")), CATALOGO, [])
     assert plan["errores"] == [] and plan["iguales"] == 3, "cada precio se compara con su propio código"

@@ -9,7 +9,7 @@ from app import imports_contenido
 from app import imports_archivo as archivo
 from app.main import app
 
-TIPOS = ["precios", "clientes", "portafolio", "motorizados"]
+TIPOS = ["portafolio", "clientes", "motorizados"]
 
 
 def _xlsx(filas) -> bytes:
@@ -26,15 +26,15 @@ def _leer(filas):
     return enc, datos, archivo.detectar_tipo(enc, TIPOS)
 
 
-def test_codigo_y_precio_sin_encabezado_se_reconocen_como_precios():
+def test_codigo_y_precio_sin_encabezado_se_reconocen():
     enc, datos, tipo = _leer([[1101, 14000], [1102, 28000], [1701, 12000]])
-    assert enc == ["codigo", "precio"] and tipo == "precios"
+    assert enc == ["codigo", "precio"] and tipo == "portafolio"
     assert datos == [["1101", "14000"], ["1102", "28000"], ["1701", "12000"]], "la primera fila también son datos"
 
 
 def test_codigo_nombre_y_precio_con_pesos_sin_encabezado():
     enc, datos, tipo = _leer([[1101, "Cuadro Hemático", "$ 14.000"], [1102, "Coombs", "$ 28.000"]])
-    assert enc == ["codigo", "nombre", "precio"] and tipo == "precios" and len(datos) == 2
+    assert enc == ["codigo", "nombre", "precio"] and tipo == "portafolio" and len(datos) == 2
 
 
 def test_clientes_sin_encabezado_por_nit_celular_y_correo():
@@ -45,7 +45,7 @@ def test_clientes_sin_encabezado_por_nit_celular_y_correo():
 
 def test_un_encabezado_real_sigue_ganando_al_contenido():
     enc, datos, tipo = _leer([["codigo", "precio"], [1101, 14000]])
-    assert enc == ["codigo", "precio"] and datos == [["1101", "14000"]] and tipo == "precios"
+    assert enc == ["codigo", "precio"] and datos == [["1101", "14000"]] and tipo == "portafolio"
 
 
 def test_texto_suelto_sin_nada_reconocible_no_inventa_encabezados():
@@ -54,21 +54,21 @@ def test_texto_suelto_sin_nada_reconocible_no_inventa_encabezados():
 
 
 def test_vlr_y_precio_publico_son_precio():
-    assert archivo.mapa_automatico(["Examen", "Vlr"], "precios") == {"name": 0, "price": 1}
-    assert archivo.mapa_automatico(["Cod.", "Descripción", "Precio público"], "precios") == {"code": 0, "name": 1, "price": 2}
+    assert archivo.mapa_automatico(["Examen", "Vlr"], "portafolio") == {"name": 0, "price": 1}
+    assert archivo.mapa_automatico(["Cod.", "Descripción", "Precio público"], "portafolio") == {"code": 0, "name": 1, "price": 2}
 
 
 def test_el_codigo_pegado_al_nombre_se_separa_en_su_columna():
     enc, filas = ["Análisis", "Precio"], [["1101 - Cuadro Hemático", "14000"], ["1102 Coombs", "28000"], ["1701: Coprológico", "12000"]]
-    enc2, filas2 = archivo.separar_codigo_del_nombre(enc, filas, "precios")
+    enc2, filas2 = archivo.separar_codigo_del_nombre(enc, filas, "portafolio")
     assert enc2 == ["codigo", "Análisis", "Precio"]
     assert filas2 == [["1101", "Cuadro Hemático", "14000"], ["1102", "Coombs", "28000"], ["1701", "Coprológico", "12000"]]
-    assert archivo.detectar_tipo(enc2, TIPOS) == "precios"
+    assert archivo.detectar_tipo(enc2, TIPOS) == "portafolio"
 
 
 def test_nombres_sin_codigo_adelante_no_se_tocan():
     enc, filas = ["Análisis", "Precio"], [["Cuadro Hemático", "14000"], ["Coombs", "28000"]]
-    assert archivo.separar_codigo_del_nombre(enc, filas, "precios") == (enc, filas)
+    assert archivo.separar_codigo_del_nombre(enc, filas, "portafolio") == (enc, filas)
 
 
 def test_separar_codigo_casos():
@@ -91,4 +91,5 @@ def test_en_la_pantalla_la_lista_codigo_precio_sin_encabezado_llega_al_plan():
         r = c.post("/cargas/previsualizar", data={"tipo": "auto", "csv": (io.BytesIO(_xlsx([[1101, 15000]])), "lista.xlsx")},
                    content_type="multipart/form-data")
     html = r.get_data(as_text=True)
-    assert "Precios del catálogo" in html and "$15.000" in html and "1 a actualizar" in html
+    assert "Portafolio · lista.xlsx" in html and "$14.000" in html and "$15.000" in html
+    assert "1 se actualiza," in html

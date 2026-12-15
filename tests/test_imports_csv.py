@@ -3,8 +3,9 @@ import io
 from unittest.mock import patch
 
 from app import imports
+from app.imports_catalogo import plan_catalogo
 
-TESTS = [{"code": "952", "name": "Hemograma", "price": 30000},
+TESTS = [{"code": "952", "name": "Hemograma", "price": 30000, "category": "Hematología"},
          {"code": "653", "name": "Química renal", "price": 45000}]
 PROFILES = [{"code": "2401", "name": "Perfil PCR", "price": 157000}]
 CLIENTES = [
@@ -47,26 +48,26 @@ def test_precio_con_simbolos_y_decimales():
     assert imports.precio("sin precio") is None
 
 
-# ── Plan de precios ──────────────────────────────────────────────────────────
+# ── Plan del portafolio: precios (una sola carga por código, decisión 022) ────
 
-def test_plan_precios_solo_lista_lo_que_cambia():
+def test_una_lista_de_precios_solo_muestra_lo_que_cambia():
     filas, _ = imports.leer_csv(_csv("codigo,precio\n952,35000\n653,45000\n"))
-    plan = imports.plan_precios(filas, TESTS, PROFILES)
-    assert plan["iguales"] == 1
-    assert plan["actualizar"] == [{"tabla": "catalog_tests", "code": "952", "name": "Hemograma",
-                                   "antes": 30000, "despues": 35000}]
+    plan = plan_catalogo(filas, TESTS, PROFILES)
+    assert plan["iguales"] == 1 and plan["crear"] == []
+    assert plan["actualizar"] == [{"tabla": "catalog_tests", "code": "952", "titulo": "952 · Hemograma",
+                                   "cambios": {"price": 35000}, "antes": {"price": 30000}}]
 
 
-def test_plan_precios_no_crea_codigos_que_no_existen():
+def test_una_lista_de_precios_no_crea_codigos_que_no_existen():
     filas, _ = imports.leer_csv(_csv("codigo,precio\n9999,10000\n"))
-    plan = imports.plan_precios(filas, TESTS, PROFILES)
-    assert plan["actualizar"] == []
+    plan = plan_catalogo(filas, TESTS, PROFILES)
+    assert plan["actualizar"] == [] and plan["crear"] == []
     assert "no existe en el catálogo" in plan["errores"][0]
 
 
-def test_plan_precios_reporta_un_precio_ilegible_en_vez_de_adivinar():
+def test_un_precio_ilegible_se_reporta_en_vez_de_adivinar():
     filas, _ = imports.leer_csv(_csv("codigo,precio\n952,consultar\n"))
-    plan = imports.plan_precios(filas, TESTS, PROFILES)
+    plan = plan_catalogo(filas, TESTS, PROFILES)
     assert plan["actualizar"] == []
     assert "ilegible" in plan["errores"][0]
 
@@ -77,7 +78,7 @@ def test_plan_portafolio_crea_solo_lo_que_falta():
     filas, _ = imports.leer_csv(_csv("codigo,nombre,precio,tipo,categoria\n952,Hemograma,30000,analisis,Hematología\n"
                                      "3001,Prueba nueva,50000,analisis,Química\n"
                                      "3002,Perfil nuevo,90000,perfil,Renal\n"))
-    plan = imports.plan_portafolio(filas, TESTS, PROFILES)
+    plan = plan_catalogo(filas, TESTS, PROFILES)
     assert plan["iguales"] == 1
     assert [c["code"] for c in plan["crear"]] == ["3001", "3002"]
     assert plan["crear"][1]["tabla"] == "catalog_profiles"
@@ -85,8 +86,8 @@ def test_plan_portafolio_crea_solo_lo_que_falta():
 
 def test_plan_portafolio_no_deja_pasar_un_codigo_repetido_en_el_archivo():
     filas, _ = imports.leer_csv(_csv("codigo,nombre,precio,categoria\n3001,Uno,1000,Otros\n3001,Otro,2000,Otros\n"))
-    plan = imports.plan_portafolio(filas, TESTS, PROFILES)
-    assert len(plan["crear"]) == 1
+    plan = plan_catalogo(filas, TESTS, PROFILES)
+    assert len(plan["crear"]) == 1 and plan["crear"][0]["name"] == "Uno"
     assert "repetido" in plan["errores"][0]
 
 
@@ -95,9 +96,10 @@ def test_plan_portafolio_no_deja_pasar_un_codigo_repetido_en_el_archivo():
 def test_plan_clientes_completa_datos_vacios_y_no_pisa_los_que_estan():
     filas, _ = imports.leer_csv(_csv("nombre,nit,telefono,direccion\n"
                                      "Veterinaria Piscis,80871972,3999,CR 88\n"))
-    plan = imports.plan_clientes(filas, CLIENTES, _nombre_coincide)
+    plan = imports.plan_clientes(filas, CLIENTES, _nombre_coincide, solo_vacios=True)
     assert plan["crear"] == []
     assert plan["actualizar"][0]["cambios"] == {"address": "CR 88"}  # el teléfono ya estaba
+    assert plan["distintos"] == 1, "y se dice que había un dato distinto que no se cambió"
 
 
 def test_plan_clientes_cruza_por_nombre_cuando_no_hay_nit():
@@ -114,13 +116,13 @@ def test_plan_clientes_crea_los_que_no_estan():
 
 
 def test_plan_clientes_no_reparte_la_direccion_entre_sedes_del_mismo_nit():
-    """La dirección es de cada sede: con NIT compartido no se aplica a ninguna
-    (solo el correo se comparte, que es del NIT). Antes esto era revisión manual."""
+    """La dirección es de cada sede: si no se sabe cuál es, no se aplica a ninguna y se avisa
+    (antes la fila se salteaba en silencio)."""
     dos_sedes = CLIENTES + [{"id": "c-3", "clinic_name": "Veterinaria Piscis", "tax_id": "80871972"}]
     filas, _ = imports.leer_csv(_csv("nombre,nit,direccion\nVeterinaria Piscis,80871972,CR 88\n"))
     plan = imports.plan_clientes(filas, dos_sedes, _nombre_coincide)
     assert plan["crear"] == [] and plan["actualizar"] == []
-    assert plan["errores"] == []
+    assert len(plan["errores"]) == 1 and "no se sabe cuál es" in plan["errores"][0]
 
 
 # ── La pantalla ──────────────────────────────────────────────────────────────
@@ -151,7 +153,7 @@ def test_la_vista_previa_no_escribe_nada():
          patch("app.dashboard_import.db.list_catalog_profiles", return_value=PROFILES), \
          patch("app.dashboard_import.db.update_catalog_item") as escribe:
         response = client.post("/cargas/previsualizar", data={
-            "tipo": "precios",
+            "tipo": "portafolio",
             "csv": (io.BytesIO(_csv("codigo,precio\n952,35000\n")), "precios.csv"),
         }, content_type="multipart/form-data")
     cuerpo = response.get_data(as_text=True)
@@ -163,8 +165,8 @@ def test_la_vista_previa_no_escribe_nada():
 def test_aplicar_escribe_el_precio_y_deja_auditoria():
     client = _get_test_client()
     _login(client)
-    plan = {"tipo": "precios", "actualizar": [
-        {"tabla": "catalog_tests", "code": "952", "antes": 30000, "despues": 35000}]}
+    plan = {"tipo": "portafolio", "actualizar": [
+        {"tabla": "catalog_tests", "code": "952", "antes": {"price": 30000}, "cambios": {"price": 35000}}]}
     with patch("app.dashboard_import.db.get_catalog_item", return_value={"code": "952", "price": 30000}), \
          patch("app.dashboard_import.db.update_catalog_item", return_value={"code": "952", "price": 35000}) as escribe, \
          patch("app.dashboard_import.db.log_catalog_change") as auditoria:
@@ -178,8 +180,9 @@ def test_aplicar_escribe_el_precio_y_deja_auditoria():
 def test_aplicar_ignora_un_plan_con_tabla_inventada():
     client = _get_test_client()
     _login(client)
-    plan = {"tipo": "precios", "actualizar": [{"tabla": "clients", "code": "952", "despues": 1}]}
-    with patch("app.dashboard_import.db.update_catalog_item") as escribe:
+    plan = {"tipo": "portafolio", "actualizar": [{"tabla": "clients", "code": "952", "cambios": {"price": 1000}}]}
+    with patch("app.dashboard_import.db.get_catalog_item", return_value={"code": "952"}), \
+         patch("app.dashboard_import.db.update_catalog_item") as escribe:
         client.post("/cargas/aplicar", data={"plan": __import__("json").dumps(plan)},
                     follow_redirects=True)
     escribe.assert_not_called()
@@ -189,7 +192,7 @@ def test_aplicar_no_pisa_un_codigo_de_portafolio_que_ya_existe():
     client = _get_test_client()
     _login(client)
     plan = {"tipo": "portafolio", "crear": [
-        {"tabla": "catalog_tests", "code": "952", "name": "Hemograma", "price": 1}]}
+        {"tabla": "catalog_tests", "code": "952", "name": "Hemograma", "price": 1000, "category": "Otros"}]}
     with patch("app.dashboard_import.db.get_catalog_item", return_value={"code": "952"}), \
          patch("app.dashboard_import.db.create_catalog_item") as crea:
         client.post("/cargas/aplicar", data={"plan": __import__("json").dumps(plan)},
@@ -242,7 +245,7 @@ def test_el_correo_de_un_nit_compartido_completa_todas_las_sedes_vacias():
              {"id": "s-2", "clinic_name": "Club Venecia", "tax_id": "1055126168", "email": "ya@tiene.co"}]
     fila = {"name": "Club Animals", "tax_id": "1055126168", "email": "nit@club.co", "phone": "3000000000"}
     plan = plan_clientes([fila], sedes, lambda a, b: False)
-    assert plan["errores"] == []
+    assert len(plan["errores"]) == 1 and "Se completa solo el correo" in plan["errores"][0]
     assert plan["crear"] == []
     assert plan["actualizar"] == [{"id": "s-1", "clinic_name": "Club Marruecos",
                                    "cambios": {"email": "nit@club.co"}}]

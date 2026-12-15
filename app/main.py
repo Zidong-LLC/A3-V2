@@ -52,7 +52,10 @@ app.config.update(SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_HTTPONLY=True,
                   # Tope por pedido (413 si se pasa). Sin él, 8 subidas gigantes SIN sesión
                   # ocupaban los 8 hilos y llenaban el disco (ERR-187). 64 MB alcanza para
                   # la carga de varios PDF de resultados juntos (10 MB cada uno como máximo).
-                  MAX_CONTENT_LENGTH=64 * 1024 * 1024)
+                  MAX_CONTENT_LENGTH=64 * 1024 * 1024,
+                  # El plan de una carga masiva vuelve en un campo del formulario: con los 888
+                  # clientes pasa los 500 KB que Flask permite por defecto y confirmar daba 413.
+                  MAX_FORM_MEMORY_SIZE=4 * 1024 * 1024)
 # Formato de dinero colombiano en las plantillas ({{ total | money }} -> $18.000).
 # `app.text.money` es una utilidad de formato pura, no lógica de negocio.
 app.jinja_env.filters["money"] = money

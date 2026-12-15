@@ -1,5 +1,5 @@
-"""Cargas masivas: precios, clientes, portafolio y motorizados (pedido de A3, llamada 4;
-cualquier archivo, cierre v1).
+"""Cargas masivas: portafolio, clientes y motorizados (pedido de A3, llamada 4; cualquier
+archivo, cierre v1; una llave por lista y todo lo demás modificable, decisión 022).
 
 Siempre en pasos: se sube el archivo (CSV con cualquier separador o .xlsx), se eligen
 las columnas (ya vienen reconocidas por nombre), se MUESTRA el plan (qué se crea, qué se
@@ -14,15 +14,23 @@ import json
 
 from flask import Blueprint, Response, flash, redirect, render_template, request, session, url_for
 
-from app import access, imports, imports_aplicar, imports_archivo as archivo
+from app import access, imports, imports_aplicar, imports_archivo as archivo, imports_catalogo
 from app import imports_exportar
 from app import permissions as P
 from app.services import audit_db, db, maestros_db
 
 dashboard_import = Blueprint("dashboard_import", __name__)
 
-TIPOS = {"precios": "Precios del catálogo", "clientes": "Clientes",
-         "portafolio": "Portafolio nuevo", "motorizados": "Motorizados"}
+TIPOS = {"portafolio": "Portafolio", "clientes": "Clientes", "motorizados": "Motorizados"}
+LLAVES = {
+    "portafolio": {"llave": "Código", "agregar": "Un código nuevo con nombre, precio y categoría",
+                   "cambia": "Nombre, precio, categoría, especie, muestra y qué incluye cada perfil"},
+    "clientes": {"llave": "NIT", "agregar": "Un NIT nuevo con su nombre",
+                 "cambia": "Nombre, teléfono, dirección, zona, municipio, correo, factura electrónica, "
+                           "motorizado y si está activo"},
+    "motorizados": {"llave": "ID", "agregar": "Nombre y teléfono, con el ID vacío",
+                    "cambia": "Nombre, teléfono y si está activo"},
+}
 MAX_CSV_BYTES = 5 * 1024 * 1024
 _aplicar_clientes = imports_aplicar.aplicar_clientes  # nombre histórico (tests)
 
@@ -35,41 +43,45 @@ def _tipos_permitidos() -> dict:
     return {t: n for t, n in TIPOS.items() if P.puede(perfil, P.MODULO_DE_CARGA[t], P.GESTION)}
 
 
-def _armar_plan(tipo: str, filas: list[dict], actualizar: bool = False, renombrar: bool = False) -> dict:
+def _armar_plan(tipo: str, filas: list[dict], solo_vacios: bool = False) -> dict:
     if tipo == "clientes":
-        couriers = db.list_active_couriers()
-        return imports.plan_clientes(filas, db.list_clients_basic(), db.client_name_matches, actualizar,
-                                     {imports.norm(c.get("name")): c["id"] for c in couriers},
-                                     maestros_db.asignaciones(), renombrar=renombrar)
+        couriers, asignados = db.list_active_couriers(), maestros_db.asignaciones()
+        plan = imports.plan_clientes(filas, db.list_clients_basic(), db.client_name_matches, solo_vacios,
+                                     {imports.norm(c.get("name")): c["id"] for c in couriers}, asignados)
+        # La vista previa muestra el motorizado por su nombre; el plan lleva el id.
+        nombres = {c["id"]: c.get("name") for c in couriers}
+        for cambio in plan["actualizar"]:
+            if "courier_id" in cambio["cambios"]:
+                cambio["motorizado"] = {"antes": nombres.get(asignados.get(cambio["id"])),
+                                        "despues": nombres.get(cambio["cambios"]["courier_id"])}
+        return plan
     if tipo == "motorizados":
-        return imports_aplicar.plan_motorizados(filas, db.list_couriers())
-    tests, profiles = db.list_catalog_tests(limit=2000), db.list_catalog_profiles(limit=2000)
-    if tipo == "portafolio":
-        return imports.plan_portafolio(filas, tests, profiles)
-    return imports.plan_precios(filas, tests, profiles)
+        return imports_aplicar.plan_motorizados(filas, db.list_couriers(), imports_aplicar.tiene_a_cargo)
+    return imports_catalogo.plan_catalogo(filas, db.list_catalog_tests(limit=2000),
+                                          db.list_catalog_profiles(limit=2000))
 
 
 def _pagina(**extra):
     contexto = {"plan": None, "mapeo": None, **extra}
-    return render_template("dashboard_import.html", tipos=_tipos_permitidos(), etiquetas=archivo.ETIQUETAS,
+    return render_template("dashboard_import.html", tipos=_tipos_permitidos(), llaves=LLAVES, etiquetas=archivo.ETIQUETAS,
                            username=session.get("dashboard_username", ""), **contexto)
 
 
-def _vista_previa(tipo, nombre, encabezados, filas_brutas, mapa, actualizar):
-    # «Actualizar nombres» es una casilla aparte (pedido de A3, 2026-11-09): que un archivo
-    # con los nombres en otro formato no renombre a todos por marcar solo «actualizar».
-    renombrar = request.form.get("renombrar") == "on"
+def _vista_previa(tipo, nombre, encabezados, filas_brutas, mapa):
+    # Las dos casillas de clientes («actualizar» y «actualizar los nombres») venían sin marcar y
+    # la carga decía «sin cambios» (A3, 25/11 y 11/12). Queda una, para el caso raro: completar.
+    solo_vacios = request.form.get("solo_vacios") == "on"
     tabla = {"encabezados": encabezados, "filas": filas_brutas, "archivo": nombre}
     contexto = {"tipo": tipo, "tabla_json": json.dumps(tabla), "encabezados": encabezados,
-                "mapa": mapa, "campos": archivo.CAMPOS[tipo], "actualizar": actualizar, "archivo": nombre,
-                "renombrar": renombrar, "ejemplo": filas_brutas[:3]}
+                "mapa": mapa, "campos": archivo.CAMPOS[tipo], "solo_vacios": solo_vacios, "archivo": nombre,
+                "ejemplo": filas_brutas[:3]}
     falta = archivo.faltantes(mapa, tipo)
     if falta:
         return _pagina(mapeo=contexto, falta=falta)
     filas = archivo.filas_con_mapa(filas_brutas, mapa)
-    plan = _armar_plan(tipo, filas, actualizar, renombrar)
+    plan = _armar_plan(tipo, filas, solo_vacios)
     usadas = set(mapa.values())
-    plan.update({"leidas": len(filas), "archivo": nombre, "titulo": TIPOS[tipo], "actualizar_activo": actualizar,
+    plan.update({"leidas": len(filas), "archivo": nombre, "titulo": TIPOS[tipo],
                  "ignorados": [h for i, h in enumerate(encabezados) if i not in usadas and h]})
     return _pagina(mapeo=contexto, plan=plan, plan_json=json.dumps(plan))
 
@@ -100,19 +112,19 @@ def previsualizar():
         flash("No se encontraron filas con datos en el archivo", "error")
         return redirect(url_for("dashboard_import.cargas_page"))
     # «1101 - Cuadro Hemático | 14.000»: el código viene pegado al nombre. Se separa en su
-    # propia columna antes de detectar, para precios y portafolio.
-    for con_codigo in ("precios", "portafolio"):
-        encabezados, filas = archivo.separar_codigo_del_nombre(encabezados, filas, con_codigo)
+    # propia columna antes de detectar.
+    encabezados, filas = archivo.separar_codigo_del_nombre(encabezados, filas, "portafolio")
     # El tipo elegido manda solo si el archivo trae lo que ese tipo necesita; si no, se
-    # detecta por las columnas (un archivo de clientes cargado como «precios» por dejar
-    # el desplegable como venía no puede terminar en «faltan Código y Precio»).
+    # detecta por las columnas (un archivo de clientes cargado como «portafolio» por dejar
+    # el desplegable como venía no puede terminar en «falta el código»).
     elegido = tipo
     if tipo == "auto" or archivo.faltantes(archivo.mapa_automatico(encabezados, tipo), tipo):
         detectado = archivo.detectar_tipo(encabezados, list(_tipos_permitidos()))
         # Solo nombre y teléfono calza con motorizados Y con clientes: no se adivina (una
-        # lista de clientes aplicada como motorizados crea motorizados). Se pregunta.
+        # lista de clientes aplicada como motorizados crea motorizados). Se pregunta, salvo
+        # que traiga el ID, que es solo de los motorizados.
         if tipo == "auto" and detectado == "motorizados" and \
-                set(archivo.mapa_automatico(encabezados, "clientes")) <= {"name", "phone"}:
+                "id" not in archivo.mapa_automatico(encabezados, "motorizados"):
             flash("El archivo trae solo nombre y teléfono: elige si son clientes o motorizados y vuelve a subirlo", "error")
             return redirect(url_for("dashboard_import.cargas_page"))
         if detectado:
@@ -122,8 +134,7 @@ def previsualizar():
             return redirect(url_for("dashboard_import.cargas_page"))
     if tipo != elegido:
         flash(f"Por sus columnas, el archivo se leyó como «{TIPOS[tipo]}».", "ok")
-    return _vista_previa(tipo, subido.filename, encabezados, filas,
-                         archivo.mapa_automatico(encabezados, tipo), request.form.get("actualizar") == "on")
+    return _vista_previa(tipo, subido.filename, encabezados, filas, archivo.mapa_automatico(encabezados, tipo))
 
 
 @dashboard_import.post("/cargas/columnas")
@@ -143,8 +154,7 @@ def remapear():
         valor = request.form.get(f"col_{campo}", "")
         if valor.isdigit() and int(valor) < total and int(valor) not in mapa.values():
             mapa[campo] = int(valor)
-    return _vista_previa(tipo, tabla.get("archivo") or "archivo", tabla["encabezados"], tabla["filas"],
-                         mapa, request.form.get("actualizar") == "on")
+    return _vista_previa(tipo, tabla.get("archivo") or "archivo", tabla["encabezados"], tabla["filas"], mapa)
 
 
 @dashboard_import.post("/cargas/aplicar")
@@ -160,12 +170,9 @@ def aplicar():
         return redirect(url_for("dashboard_import.cargas_page"))
 
     quien = session.get("dashboard_username") or "operator"
-    if tipo == "precios":
-        hechos, fallidos = imports_aplicar.aplicar_precios(plan.get("actualizar") or [], quien)
-        resumen = f"{hechos} precio(s) actualizado(s)"
-    elif tipo == "portafolio":
-        hechos, fallidos = imports_aplicar.aplicar_portafolio(plan.get("crear") or [], quien)
-        resumen = f"{hechos} ítem(s) agregado(s) al catálogo"
+    if tipo == "portafolio":
+        creados, actualizados, fallidos = imports_catalogo.aplicar_catalogo(plan, quien)
+        resumen = f"Portafolio: {actualizados} código(s) actualizado(s) y {creados} agregado(s)"
     elif tipo == "motorizados":
         creados, actualizados, fallidos = imports_aplicar.aplicar_motorizados(plan)
         resumen = f"{creados} motorizado(s) creado(s) y {actualizados} actualizado(s)"
@@ -217,7 +224,9 @@ def exportar(tipo):
     if tipo not in TIPOS or not P.puede(access.perfil_actual(), P.MODULO_DE_CARGA[tipo], P.CONSULTA):
         flash("Tu perfil no puede exportar esa lista", "error")
         return redirect(url_for("dashboard_import.cargas_page"))
-    return _csv(imports_exportar.exportar(tipo), f"{tipo}-a3.csv")
+    if request.args.get("formato") == "csv":
+        return _csv(imports_exportar.exportar(tipo), f"{tipo}-a3.csv")
+    return _xlsx(imports_exportar.exportar_xlsx(tipo), f"{tipo}-a3.xlsx")
 
 
 def _xlsx(contenido: bytes, nombre: str) -> Response:

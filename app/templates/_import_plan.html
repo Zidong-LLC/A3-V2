@@ -1,0 +1,93 @@
+{# Vista previa de una carga: una línea por dato que cambia, con su antes y su después. Nada se
+   escribe hasta «Aplicar estos cambios» (app/dashboard_import.py). #}
+{% macro valor(campo, v) -%}
+  {%- if v is sameas true %}sí{% elif v is sameas false %}no
+  {%- elif v is none or v is undefined or v == '' %}<span class="muted-text">sin dato</span>
+  {%- elif campo == 'price' %}{{ v | money }}{% else %}{{ v }}{% endif -%}
+{%- endmacro %}
+{% macro dato(campo) %}{{ etiquetas.get(campo, campo).split(' (')[0] }}{% endmacro %}
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>{{ plan.titulo }} · {{ plan.archivo }}</h3>
+      <p>{{ plan.leidas }} fila{{ '' if plan.leidas == 1 else 's' }} leída{{ '' if plan.leidas == 1 else 's' }}:
+         {{ plan.actualizar|length }} se actualiza{{ '' if plan.actualizar|length == 1 else 'n' }},
+         {{ plan.crear|length }} se agrega{{ '' if plan.crear|length == 1 else 'n' }},
+         {{ plan.iguales }} sin cambios{% if plan.errores %} y {{ plan.errores|length }} para revisar{% endif %}.</p>
+    </div>
+  </div>
+
+  {% if plan.ignorados %}
+  <p class="muted-text" style="margin:0 0 10px">Columnas que no se reconocieron y no se usan: {{ plan.ignorados|join(', ') }}</p>
+  {% endif %}
+
+  {% if plan.actualizar %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Qué cambia</th><th>Dato</th><th>Antes</th><th>Después</th></tr></thead>
+      <tbody>
+        {% for c in plan.actualizar[:100] %}
+        {% for campo, nuevo in c.cambios.items() %}
+        <tr>
+          {% if loop.first %}<td rowspan="{{ c.cambios|length }}"><strong>{{ c.titulo or c.clinic_name }}</strong></td>{% endif %}
+          <td>{{ dato(campo) }}</td>
+          {% if campo == 'courier_id' %}
+          <td>{{ valor(campo, (c.motorizado or {}).get('antes')) }}</td>
+          <td><strong>{{ valor(campo, (c.motorizado or {}).get('despues')) }}</strong></td>
+          {% else %}
+          <td>{{ valor(campo, (c.antes or {}).get(campo)) }}</td>
+          <td><strong>{{ valor(campo, nuevo) }}</strong></td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if plan.actualizar|length > 100 %}<p class="muted-text" style="margin:8px 0 0">Se muestran los primeros 100 de {{ plan.actualizar|length }}. Se aplican todos.</p>{% endif %}
+  {% endif %}
+
+  {% if plan.crear %}
+  <div class="table-wrap"{% if plan.actualizar %} style="margin-top:16px"{% endif %}>
+    <table>
+      <thead><tr><th>Se agrega</th><th>Con estos datos</th></tr></thead>
+      <tbody>
+        {% for c in plan.crear[:100] %}
+        <tr>
+          <td><strong>{% if c.code %}{{ c.code }} · {% endif %}{{ c.clinic_name or c.name }}</strong></td>
+          <td>{% if c.tabla %}{{ 'Perfil' if c.tabla == 'catalog_profiles' else 'Análisis' }}{% endif %}
+            {%- for campo, v in c.items() if campo in etiquetas and campo not in ('code', 'name', 'clinic_name', 'courier_id') and v not in ('', none) %}
+            {%- if c.tabla or not loop.first %} · {% endif %}{{ dato(campo) }}: {{ valor(campo, v) }}{% endfor %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if plan.crear|length > 100 %}<p class="muted-text" style="margin:8px 0 0">Se muestran los primeros 100 de {{ plan.crear|length }}. Se agregan todos.</p>{% endif %}
+  {% endif %}
+
+  {% if plan.distintos %}
+  <p class="approval-notice" style="margin:12px 0 0">{{ plan.distintos }} cliente{{ '' if plan.distintos == 1 else 's' }} tiene{{ '' if plan.distintos == 1 else 'n' }}
+    datos distintos que no se cambian{{ ', porque está marcado «Solo completar los datos vacíos»' if mapeo.solo_vacios else '' }}.</p>
+  {% endif %}
+
+  {% if plan.errores %}
+  <div class="approval-notice error" style="margin:12px 0 0">
+    <strong>Para revisar ({{ plan.errores|length }}):</strong>
+    <ul style="margin:6px 0 0;max-height:280px;overflow:auto">{% for e in plan.errores[:500] %}<li>{{ e }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  {% if plan.crear or plan.actualizar %}
+  <form method="post" action="{{ url_for('dashboard_import.aplicar') }}" class="portal-upload-actions" style="margin-top:14px"
+        onsubmit="var b=this.querySelector('[type=submit]');b.disabled=true;b.textContent='Aplicando… no cierres esta página'">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="plan" value="{{ plan_json }}">
+    <button type="submit" class="primary-btn"><i data-lucide="check"></i>Aplicar estos cambios</button>
+    <a class="ghost-btn" href="{{ url_for('dashboard_import.cargas_page') }}">Cancelar</a>
+  </form>
+  {% else %}
+  <p style="margin:12px 0 0"><strong>No hay nada para cambiar:</strong>
+    {{ 'ninguna fila se pudo usar. Mira los avisos de arriba.' if plan.errores and not plan.iguales else 'lo que trae el archivo es igual a lo que ya está en la plataforma.' }}</p>
+  {% endif %}
+</section>

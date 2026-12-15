@@ -8,42 +8,42 @@ Lógica pura, sin I/O.
 """
 import csv
 import io
+from datetime import date
 
 from app.imports import ALIAS, norm
 
 # Datos que puede traer cada tipo de carga, en el orden en que se muestran.
+# La primera es la LLAVE de la lista (decisión 022): identifica la fila y no se cambia por
+# carga; todas las demás son modificables.
 CAMPOS = {
-    "precios": ("code", "price", "name"),
-    "portafolio": ("code", "name", "price", "kind", "category", "species", "sample"),
-    "clientes": ("name", "tax_id", "phone", "address", "zone", "city", "email", "electronic_invoice", "courier"),
-    "motorizados": ("name", "phone"),
+    "portafolio": ("code", "name", "price", "kind", "category", "species", "sample", "description"),
+    "clientes": ("tax_id", "name", "phone", "address", "zone", "city", "email", "electronic_invoice", "courier",
+                 "is_active"),
+    "motorizados": ("id", "name", "phone", "is_active"),
 }
-OBLIGATORIOS = {"precios": ("code", "price"), "portafolio": ("code", "name", "price"),
-                "clientes": (), "motorizados": ("name",)}
 ETIQUETAS = {"code": "Código", "price": "Precio", "name": "Nombre", "kind": "Tipo (análisis/perfil)",
-             "category": "Categoría", "species": "Especie", "sample": "Muestra", "tax_id": "NIT",
-             "phone": "Teléfono", "address": "Dirección", "zone": "Zona o localidad",
+             "category": "Categoría", "species": "Especie", "sample": "Muestra", "description": "Qué incluye (perfiles)",
+             "tax_id": "NIT", "phone": "Teléfono", "address": "Dirección", "zone": "Zona o localidad",
              "city": "Municipio o ciudad", "email": "Correo",
              "electronic_invoice": "Factura electrónica (sí/no)", "courier": "Motorizado",
-             "clinic_name": "Nombre"}
+             "courier_id": "Motorizado", "clinic_name": "Nombre", "id": "ID", "is_active": "Activo (sí/no)"}
 _SEPARADORES = ",;\t|"
-# Columnas que solo trae ese tipo: «nombre;telefono» es de motorizados, no de clientes, y
-# «codigo;nombre;precio;especie» (la exportación de precios) no es portafolio nuevo.
-_PROPIAS = {"clientes": {"tax_id", "address", "zone", "city", "email", "electronic_invoice"},
-            "portafolio": {"category", "sample"}}
+# Columnas que solo trae ese tipo: «nombre;telefono» es de motorizados, no de clientes.
+_PROPIAS = {"clientes": {"tax_id", "address", "zone", "city", "email", "electronic_invoice"}}
 _FILAS_A_MIRAR = 15  # un título o notas arriba del encabezado no pasan de unas pocas filas
+
+
+def _nombra(limpio: str, campo: str) -> bool:
+    """¿Ese encabezado nombra ese dato? Por su alias o porque empieza igual («precio venta
+    2026»). El ID va exacto: «identificacion» es la cédula, no el ID."""
+    alias = ALIAS.get(campo, ())
+    return limpio in alias or (campo != "id" and any(limpio.startswith(a) for a in alias))
 
 
 def _puntaje_encabezado(fila: list[str]) -> int:
     """Cuántas celdas de la fila se reconocen como encabezado de algún dato."""
     campos = {c for tipo in CAMPOS for c in CAMPOS[tipo]}
-    puntaje = 0
-    for bruto in fila:
-        limpio = norm(bruto)
-        if limpio and any(limpio in ALIAS.get(c, ()) or any(limpio.startswith(a) for a in ALIAS.get(c, ()))
-                          for c in campos):
-            puntaje += 1
-    return puntaje
+    return sum(any(_nombra(norm(bruto), c) for c in campos) for bruto in fila if norm(bruto))
 
 
 def _fila_encabezado(filas: list[list[str]]) -> int:
@@ -81,6 +81,8 @@ def _celda(valor) -> str:
         return ""
     if isinstance(valor, float) and valor.is_integer():
         return str(int(valor))  # Excel guarda 95000 como 95000.0
+    if isinstance(valor, date):  # ninguna carga trae fechas: es el código «2434-1», que Excel
+        return f"{valor.year}-{valor.month}"  # convirtió en enero de 2434 al escribirlo
     return str(valor).strip()
 
 
@@ -148,23 +150,26 @@ def separar_codigo_del_nombre(encabezados: list[str], filas: list[list[str]], ti
 
 
 def mapa_automatico(encabezados: list[str], tipo: str) -> dict[str, int]:
-    """Columna de cada dato reconocida por el nombre del encabezado (alias)."""
+    """Columna de cada dato reconocida por el nombre del encabezado (alias). El alias exacto
+    le gana al que solo empieza igual: «tipo de muestra» es la muestra, no el tipo."""
     mapa: dict[str, int] = {}
     for indice, bruto in enumerate(encabezados):
         limpio = norm(bruto)
-        for campo in CAMPOS.get(tipo, ()):
-            alias = ALIAS.get(campo, ())
-            if campo not in mapa and (limpio in alias or any(limpio.startswith(a) for a in alias)):
-                mapa[campo] = indice
-                break
+        libres = [c for c in CAMPOS.get(tipo, ()) if limpio and c not in mapa]
+        campo = (next((c for c in libres if limpio in ALIAS.get(c, ())), None)
+                 or next((c for c in libres if _nombra(limpio, c)), None))
+        if campo:
+            mapa[campo] = indice
     return mapa
 
 
 def faltantes(mapa: dict[str, int], tipo: str) -> list[str]:
-    falta = [ETIQUETAS[c] for c in OBLIGATORIOS.get(tipo, ()) if c not in mapa]
-    if tipo == "clientes" and "name" not in mapa and "tax_id" not in mapa:
-        falta.append("Nombre o NIT")
-    return falta
+    """Lo que le falta al archivo para poder leerse: la llave y algún dato que cambiar. Se
+    pueden borrar todas las columnas que no se usan (así lo arma A3), menos la llave."""
+    llave = CAMPOS[tipo][0]
+    if llave not in mapa and (llave == "code" or "name" not in mapa):
+        return [ETIQUETAS[llave] if llave == "code" else f"Nombre o {ETIQUETAS[llave]}"]
+    return [] if len(mapa) > 1 or tipo == "clientes" else ["alguna columna con el dato que cambia"]
 
 
 def filas_con_mapa(filas: list[list[str]], mapa: dict[str, int]) -> list[dict]:
@@ -177,14 +182,16 @@ def filas_con_mapa(filas: list[list[str]], mapa: dict[str, int]) -> list[dict]:
 
 
 def detectar_tipo(encabezados: list[str], permitidos: list[str]) -> str | None:
-    """El tipo de carga que mejor calza con las columnas: entre los que tienen todo lo
-    obligatorio, el que reconoce más columnas; en empate, el primero de `permitidos`
-    (código + nombre + precio calza con precios y con portafolio: manda precios).
-    None si ninguno calza."""
+    """El tipo de carga que mejor calza con las columnas: entre los que traen su llave, el que
+    reconoce más columnas. Un archivo con teléfono, NIT o dirección no es un portafolio
+    aunque tenga una columna «código». None si ninguno calza."""
     candidatos = []
+    de_personas = {"tax_id", "phone", "address", "email"} & set(mapa_automatico(encabezados, "clientes"))
     for i, tipo in enumerate(permitidos):
         mapa = mapa_automatico(encabezados, tipo) if tipo in CAMPOS else {}
         if not mapa or faltantes(mapa, tipo) or (tipo in _PROPIAS and not _PROPIAS[tipo] & set(mapa)):
+            continue
+        if tipo == "portafolio" and de_personas:
             continue
         candidatos.append((len(mapa), -i, tipo))
     return max(candidatos)[2] if candidatos else None

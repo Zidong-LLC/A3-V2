@@ -908,6 +908,8 @@ def _build_motorizados_context(clients: list[dict]) -> dict:
             "color": (row.get("color") or "").strip() or _courier_color(str(row.get("id") or ""), row.get("name")),
             "color_guardado": bool((row.get("color") or "").strip()),
             "is_active": row.get("is_active", True),
+            "numero": row.get("numero"),
+            "chatwoot_conversation_id": row.get("chatwoot_conversation_id"),
             "zone_number": None,
             "source": "db",
         }
@@ -915,10 +917,13 @@ def _build_motorizados_context(clients: list[dict]) -> dict:
         if row.get("id")
     ]
     couriers_by_name = {_normalize_lookup_key(row["name"]): row for row in couriers_options}
+    couriers_by_id = {row["id"]: row for row in couriers_options}
     zone_courier_ids = {}
     for row in territorial_zone_rows:
+        # Por id; el nombre es el respaldo. Solo con el nombre, renombrar a un motorizado hacía
+        # aparecer un segundo «motorizado» con el nombre viejo y la zona a su cargo.
         name_key = _normalize_lookup_key(row["courier_name"])
-        courier = couriers_by_name.get(name_key)
+        courier = couriers_by_id.get(str(row.get("courier_id") or "")) or couriers_by_name.get(name_key)
         if courier is None:
             courier = {
                 "id": f"territory-zone-{row['zone_number']}",
@@ -991,7 +996,7 @@ def _build_motorizados_context(clients: list[dict]) -> dict:
         territorial_row = territory_by_locality.get(code) or {}
         if not courier_id and territorial_row:
             courier_id = zone_courier_ids.get(territorial_row["zone_number"], "")
-            courier_name = territorial_row["courier_name"]
+            courier_name = couriers_by_id.get(courier_id, {}).get("name") or territorial_row["courier_name"]
         clients_count = clients_by_locality.get(code, 0)
         if courier_id:
             clients_by_courier[courier_id] += clients_count
@@ -1031,6 +1036,7 @@ def _build_motorizados_context(clients: list[dict]) -> dict:
         assigned_localities = sorted(set(localities_by_courier.get(courier["id"], [])), key=_normalize_lookup_key)
         couriers_rows.append({
             "id": courier["id"],
+            "numero": courier.get("numero"),
             "name": courier["name"],
             "phone": courier["phone"],
             "availability": courier["availability"],
@@ -1298,8 +1304,9 @@ def _suggest_courier_for_location(form, couriers: list[dict]) -> dict:
         zone=form.get("zone"),
         address=form.get("address"),
     )
-    courier_name = suggestion.get("courier_name") or ""
-    courier = next((row for row in couriers if _normalize_lookup_key(row.get("name")) == _normalize_lookup_key(courier_name)), None)
+    courier = zone_routing.courier_de_zona(suggestion.get("zone_number"), couriers,
+                                           _safe_fetch(lambda: db.list_territorial_zones(limit=100), []))
+    courier_name = (courier or {}).get("name") or suggestion.get("courier_name") or ""
     return {
         "matched": bool(courier and suggestion.get("zone_number")),
         "courier_id": str((courier or {}).get("id") or ""),
@@ -2203,6 +2210,12 @@ def courier_suggestion():
 def neighborhood_search():
     query = (request.args.get("q") or "").strip()
     rows = territory.search_neighborhoods(query, limit=12)
+    if rows:  # el nombre de hoy del motorizado de cada zona, no el que trae la tabla fija
+        leido = _leer_en_paralelo(couriers=(lambda: db.list_active_couriers(limit=500), []),
+                                  zonas=(lambda: db.list_territorial_zones(limit=100), []))
+        for row in rows:
+            courier = zone_routing.courier_de_zona(row["zone_number"], leido["couriers"], leido["zonas"])
+            row["courier_name"] = (courier or {}).get("name") or row["courier_name"]
     return jsonify({"count": len(rows), "rows": rows})
 
 
@@ -3023,7 +3036,6 @@ def _nearest_locality(lat: float, lng: float) -> str | None:
 
 def _resolve_client_zone(
     client: dict,
-    courier_by_name: dict,
     knowledge_by_name: dict,
     locality_keywords: dict,
 ) -> tuple[int | None, str]:
@@ -3070,7 +3082,7 @@ def _resolve_client_zone(
 def suggest_couriers():
     clients = db.list_clients_with_assignment()
     couriers = db.list_active_couriers(limit=500)
-    courier_by_name = {_normalize_lookup_key(c["name"]): c for c in couriers if c.get("id") and c.get("name")}
+    zonas = _safe_fetch(lambda: db.list_territorial_zones(limit=100), [])
     knowledge = _safe_fetch(lambda: db.list_a3_knowledge_index(limit=5000), [])
     knowledge_by_name = {}
     for k in knowledge:
@@ -3089,12 +3101,11 @@ def suggest_couriers():
         if assignment and assignment.get("courier_id"):
             skipped += 1
             continue
-        zone_number, method = _resolve_client_zone(client, courier_by_name, knowledge_by_name, locality_keywords)
+        zone_number, method = _resolve_client_zone(client, knowledge_by_name, locality_keywords)
         if not zone_number:
             no_match += 1
             continue
-        courier_name = territory.ZONE_COURIERS.get(zone_number)
-        courier = courier_by_name.get(_normalize_lookup_key(courier_name)) if courier_name else None
+        courier = zone_routing.courier_de_zona(zone_number, couriers, zonas)
         if not courier:
             no_match += 1
             continue

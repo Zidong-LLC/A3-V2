@@ -67,6 +67,17 @@ def _courier_id_from_zone(zone_number: int | None, zone_rows: list[dict]) -> str
     return None
 
 
+def courier_de_zona(zone_number: int | None, couriers: list[dict], zone_rows: list[dict]) -> dict | None:
+    """El motorizado a cargo de una zona, por su id. Buscarlo por el nombre fallaba al cambiarle
+    el nombre (la zona quedaba a cargo de alguien que no existe) o al trasladar la zona a otro
+    (seguía saliendo el anterior). El nombre queda de respaldo para una zona sin id (decisión 022)."""
+    courier_id = _courier_id_from_zone(zone_number, zone_rows)
+    if courier_id:
+        return next((c for c in couriers or [] if str(c.get("id") or "") == courier_id), None)
+    nombre = territory.normalize_key(territory.ZONE_COURIERS.get(zone_number))
+    return next((c for c in couriers or [] if nombre and territory.normalize_key(c.get("name")) == nombre), None)
+
+
 def resolve_zone_courier(
     *,
     address: str | None,

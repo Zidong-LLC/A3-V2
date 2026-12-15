@@ -20,6 +20,7 @@ _LISTAS = {
     "especie": ["canino", "felino", "ambos"],
     "tipo": ["analisis", "perfil"],
     "factura electronica": ["si", "no"],
+    "activo": ["si", "no"],
 }
 
 
@@ -30,7 +31,7 @@ def plantilla_xlsx(tipo: str, motorizados: list[str] | None = None) -> bytes:
     hoja.title = tipo.capitalize()
     hoja.append(encabezados)
     ejemplo = Font(italic=True, color="9A9A9A")
-    for fila in filas()[:2]:
+    for fila in (filas()[0], filas()[-1]):  # en el portafolio, un análisis y un perfil
         hoja.append(fila)
         for celda in hoja[hoja.max_row]:
             celda.font = ejemplo

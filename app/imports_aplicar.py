@@ -1,49 +1,95 @@
-"""Aplicar un plan de carga masiva ya confirmado por una persona.
+"""Aplicar un plan de carga masiva ya confirmado por una persona (clientes y motorizados; el
+portafolio vive en `app/imports_catalogo.py`).
 
 Cada fila va por separado: que una reviente (NIT o teléfono duplicado, restricción de
 la tabla) no cancela las demás. Con la lista real de terceros v3, un teléfono repetido a
 mitad de la carga dejó 17 altas hechas y todo lo demás sin aplicar.
 
 El plan vuelve del navegador en un campo oculto: acá solo pasan las columnas que cada
-carga puede tocar y se revalidan precio, categoría y especie (auditoría 2026-10-19).
+carga puede tocar (auditoría 2026-10-19).
 """
-from app.imports import CAMPOS_CLIENTE, especie, norm, precio_valido
+from app.imports import CAMPOS_CLIENTE, norm, si_no, telefono_comparable
 from app.services import audit_db, db, maestros_db
 
 _CAMPOS_ALTA = ("clinic_name",) + CAMPOS_CLIENTE
-_TABLAS = ("catalog_tests", "catalog_profiles")
+_CAMPOS_MOTORIZADO = ("name", "phone", "is_active")
 
 
 def _solo(datos: dict | None, campos) -> dict:
     return {k: v for k, v in (datos or {}).items() if k in campos}
 
 
-def plan_motorizados(filas: list[dict], couriers: list[dict]) -> dict:
-    """Motorizados nuevos (por nombre) y teléfonos que cambian en los que ya existen."""
-    existentes = {norm(c.get("name")): c for c in couriers}
-    nuevos, cambios, errores, vistos, iguales = [], [], [], set(), 0
+def plan_motorizados(filas: list[dict], couriers: list[dict], a_cargo=lambda courier_id: False) -> dict:
+    """Motorizados nuevos y lo que cambia en los que ya están. La llave es el ID (1, 2, 3…, la
+    columna `numero`; decisión 022): con él se cambian el nombre, el teléfono y si está activo.
+    Antes la llave era el nombre, así que corregirlo creaba otro motorizado.
+
+    Sin ID se reconoce por el nombre exacto; si no es nadie, es uno nuevo. `a_cargo(id)` dice
+    si tiene clientes o zonas: a ese no se lo desactiva por carga, igual que en la pantalla."""
+    por_id = {str(c["numero"]): c for c in couriers if c.get("numero") is not None}
+    por_nombre = {norm(c.get("name")): c for c in couriers if c.get("name")}
+    por_telefono = {telefono_comparable(c.get("phone")): c for c in couriers if telefono_comparable(c.get("phone"))}
+    nuevos, cambian, revisar, vistos, iguales = [], [], [], set(), 0
     for numero, fila in enumerate(filas, start=2):
-        nombre, telefono = (fila.get("name") or "").strip(), (fila.get("phone") or "").strip()
-        clave = norm(nombre)
-        if not nombre:
-            errores.append(f"Fila {numero}: sin nombre")
+        clave_id, nombre = (fila.get("id") or "").strip(), " ".join((fila.get("name") or "").split())[:80]
+        celular = (fila.get("phone") or "").strip()
+        telefono = telefono_comparable(celular) or celular
+        if not clave_id and not nombre:
+            revisar.append(f"Fila {numero}: sin ID ni nombre")
             continue
-        if clave in vistos:
-            errores.append(f"Fila {numero}: «{nombre}» viene repetido en el archivo")
+        if clave_id and clave_id not in por_id:
+            revisar.append(f"Fila {numero}: no hay un motorizado con el ID {clave_id}. "
+                           "Para agregar uno nuevo, deja el ID vacío")
             continue
-        vistos.add(clave)
-        actual = existentes.get(clave)
-        if not actual and not telefono:  # la tabla exige teléfono: el alta fallaba al aplicar
-            errores.append(f"Fila {numero}: «{nombre}» es nuevo y le falta el teléfono")
-        elif not actual:
-            nuevos.append({"name": nombre, "phone": telefono})
-        elif telefono and telefono != (actual.get("phone") or ""):
-            cambios.append({"id": actual["id"], "clinic_name": actual.get("name"),
-                            "cambios": {"phone": telefono}, "antes": {"phone": actual.get("phone")}})
+        actual = por_id[clave_id] if clave_id else por_nombre.get(norm(nombre))
+        unico = actual["id"] if actual else norm(nombre)
+        if unico in vistos:
+            revisar.append(f"Fila {numero}: «{nombre or clave_id}» viene repetido en el archivo")
+            continue
+        vistos.add(unico)
+
+        tocayo, duenio = por_nombre.get(norm(nombre)), por_telefono.get(telefono)
+        if duenio and duenio is not actual:  # un celular puede cambiar de manos: no se adivina
+            revisar.append(f"Fila {numero}: el teléfono {celular} ya es de «{duenio.get('name')}»; "
+                           + ("no se cambia" if actual else f"«{nombre}» no se crea. Si es la misma persona, pon su "
+                              f"ID{(' (' + str(duenio['numero']) + ')') if duenio.get('numero') else ''} para cambiarle "
+                              "el nombre"))
+            telefono = ""
+            if not actual:
+                continue
+        activo = si_no(fila.get("is_active"))
+        if not actual:
+            if activo is False:
+                revisar.append(f"Fila {numero}: «{nombre}» es nuevo y viene como no activo: no se agrega")
+            elif telefono:
+                nuevos.append({"name": nombre, "phone": telefono})
+            else:  # la tabla exige teléfono: el alta fallaba recién al aplicar
+                revisar.append(f"Fila {numero}: «{nombre}» es nuevo y le falta el teléfono")
+            continue
+
+        cambios = {}
+        if nombre and nombre != actual.get("name"):
+            if tocayo and tocayo is not actual:
+                revisar.append(f"Fila {numero}: ya hay otro motorizado llamado «{nombre}»; no se cambia el nombre")
+            else:
+                cambios["name"] = nombre
+        if telefono and telefono != (telefono_comparable(actual.get("phone")) or (actual.get("phone") or "").strip()):
+            cambios["phone"] = telefono
+        if (fila.get("is_active") or "").strip() and activo is None:
+            revisar.append(f"Fila {numero}: no se entiende «{fila['is_active']}» en Activo (usa sí o no)")
+        elif activo is not None and activo is not bool(actual.get("is_active", True)):
+            if not activo and a_cargo(actual["id"]):
+                revisar.append(f"Fila {numero}: «{actual.get('name')}» tiene clientes o zonas a cargo: trasládalos a "
+                               "otro motorizado antes de desactivarlo")
+            else:
+                cambios["is_active"] = activo
+        if cambios:
+            cambian.append({"id": actual["id"], "clinic_name": actual.get("name"), "cambios": cambios,
+                            "antes": {c: actual.get(c) for c in cambios}})
         else:
             iguales += 1
-    return {"tipo": "motorizados", "crear": nuevos, "actualizar": cambios, "iguales": iguales,
-            "errores": errores}
+    return {"tipo": "motorizados", "crear": nuevos, "actualizar": cambian, "iguales": iguales,
+            "errores": revisar}
 
 
 def motivo(exc: Exception) -> str:
@@ -54,59 +100,6 @@ def motivo(exc: Exception) -> str:
     if "duplicate key" in texto:
         return "ya existía un registro con esa clave"
     return texto[:120]
-
-
-def aplicar_precios(cambios: list[dict], quien: str) -> tuple[int, list[str]]:
-    hechos, fallidos = 0, []
-    for cambio in cambios:
-        tabla, code = cambio.get("tabla"), str(cambio.get("code") or "")
-        nuevo = precio_valido(cambio.get("despues"))
-        if tabla not in _TABLAS or nuevo is None:
-            fallidos.append(f"{code}: tabla o precio inválido")
-            continue
-        try:
-            antes = db.get_catalog_item(tabla, code)
-            if not antes:
-                fallidos.append(f"{code}: ya no existe en el catálogo")
-                continue
-            despues = db.update_catalog_item(tabla, code, {"price": nuevo})
-            if not despues:
-                fallidos.append(f"{code}: no se pudo actualizar")
-                continue
-            db.log_catalog_change(tabla, code, antes, despues, quien)
-        except Exception as exc:  # noqa: BLE001 — se informa por fila
-            fallidos.append(f"{code}: {motivo(exc)}")
-            continue
-        hechos += 1
-    return hechos, fallidos
-
-
-def aplicar_portafolio(nuevos: list[dict], quien: str) -> tuple[int, list[str]]:
-    hechos, fallidos = 0, []
-    for item in nuevos:
-        tabla, code = item.get("tabla"), str(item.get("code") or "")
-        payload = {"code": code, "name": str(item.get("name") or "").strip(),
-                   "price": precio_valido(item.get("price")),
-                   "category": str(item.get("category") or "").strip(), "species": especie(item.get("species"))}
-        if tabla not in _TABLAS or not all(payload.values()):
-            fallidos.append(f"{code}: faltan nombre, precio, categoría o especie válidos")
-            continue
-        if tabla == "catalog_tests":
-            payload["sample"] = item.get("sample")
-        try:
-            if db.get_catalog_item(tabla, code):
-                fallidos.append(f"{code}: ya existía, no se pisa")
-                continue
-            creado = db.create_catalog_item(tabla, payload)
-            if not creado:
-                fallidos.append(f"{code}: no se pudo crear")
-                continue
-            db.log_catalog_change(tabla, code, {}, creado, quien)
-        except Exception as exc:  # noqa: BLE001
-            fallidos.append(f"{code}: {motivo(exc)}")
-            continue
-        hechos += 1
-    return hechos, fallidos
 
 
 def aplicar_clientes(plan: dict) -> tuple[int, int, list[str]]:
@@ -159,6 +152,12 @@ def aplicar_clientes(plan: dict) -> tuple[int, int, list[str]]:
     return creados, actualizados, fallidos
 
 
+def tiene_a_cargo(courier_id: str) -> bool:
+    """¿Tiene clientes, localidades o zonas? Desactivarlo dejaría esas recogidas sin nadie."""
+    historia = maestros_db.historia_motorizado(courier_id)
+    return bool(historia["clientes"] or historia["localidades"] or historia["zonas"])
+
+
 def aplicar_motorizados(plan: dict) -> tuple[int, int, list[str]]:
     creados, actualizados, fallidos = 0, 0, []
     for nuevo in plan.get("crear") or []:
@@ -173,10 +172,16 @@ def aplicar_motorizados(plan: dict) -> tuple[int, int, list[str]]:
             creados += 1
             audit_db.registrar("courier", hecho.get("id") if isinstance(hecho, dict) else "", "create", datos)
     for cambio in plan.get("actualizar") or []:
-        datos = _solo(cambio.get("cambios"), ("phone",))
+        datos = {c: v for c, v in _solo(cambio.get("cambios"), _CAMPOS_MOTORIZADO).items()
+                 if (isinstance(v, bool) if c == "is_active" else str(v or "").strip())}
         if not cambio.get("id") or not datos:
             continue
         try:
+            if datos.get("is_active") is False and tiene_a_cargo(cambio["id"]):
+                fallidos.append(f"{cambio.get('clinic_name')}: tiene clientes o zonas a cargo; no se desactivó")
+                datos.pop("is_active")
+                if not datos:
+                    continue
             ok = db.update_courier(cambio["id"], datos)
         except Exception as exc:  # noqa: BLE001
             fallidos.append(f"{cambio.get('clinic_name')}: {motivo(exc)}")

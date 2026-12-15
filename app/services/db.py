@@ -2060,10 +2060,11 @@ def create_courier(payload: dict) -> dict | None:
 
 def list_couriers(limit: int = 500) -> list[dict]:
     """Todos los motorizados, activos e inactivos, para la pantalla del equipo.
-    `list_active_couriers` sigue sirviendo a las asignaciones, que solo ven activos."""
+    `list_active_couriers` sigue sirviendo a las asignaciones, que solo ven activos.
+    Con `*` también viene `numero` (el ID corto, migración 044) si ya está aplicada."""
     result = (
         _client.table("couriers")
-        .select("id, name, phone, availability, is_active, color")
+        .select("*")
         .order("is_active", desc=True)
         .order("name")
         .limit(limit)

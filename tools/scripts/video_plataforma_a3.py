@@ -77,7 +77,7 @@ def _recorrido(page, db, nit, csv_ruta):
     _paso(page, "ok", "Reasignar una recogida a otro motorizado: se guarda y se le avisa.", 5000)
     _paso(page, "part", "Se completa: reemplazar a un motorizado por día o por zona en un solo paso (A6).", 5500)
     _ir(page, "/cargas", "ok", "Cargas masivas de precios, clientes y portafolio por archivo.", 4000)
-    page.select_option("select[name=tipo]", "precios")
+    page.select_option("select[name=tipo]", "portafolio")
     page.set_input_files("input[name=csv]", str(csv_ruta))
     page.wait_for_timeout(1200)
     page.click("button:has-text('Ver qué va a pasar')")

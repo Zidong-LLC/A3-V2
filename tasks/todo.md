@@ -2330,3 +2330,29 @@ A3 trabaja hasta el jueves 17/12 y vuelve el 15/01. Fuente: transcripción en `v
       y encender recién al empezar a usarla: los pedidos de prueba también se emitirían
 - [ ] 9. Reconocer al cliente por su número de WhatsApp (290 de 736 activos tienen celular válido; toca el flujo: OK)
 - [ ] 10. Chat que ofrezca el link del portal (A3 prefiere la web; toca el flujo: OK)
+
+### Plan de trabajo (15/12) — OK del usuario al orden; el chat queda para el final
+
+Releída la transcripción completa (15/12). Lo que manda en cada punto, con su minuto:
+cargas 57:56–1:01:27 · resultados en tanda 42:18–55:42 · estados 38:27–41:03 · DIAN 38:10 y 34:26.
+
+**A. Cargas masivas — una llave por lista y todo lo demás modificable (regla de Johan, 1:00:59)**
+- [x] A1. Portafolio por CÓDIGO: precio, nombre, categoría, especie, muestra e «incluye»; los códigos nuevos se
+      crean. «Precios» y «Portafolio nuevo» pasan a ser UNA sola carga (Johan probó las dos y ninguna cambiaba
+      el nombre). Alcanza con código + la columna que cambia
+- [x] A2. Motorizados por ID (1, 2, 3…): nombre, teléfono y activo. Migración 044 (columna `numero`)
+- [x] A3. Renombrar un motorizado no puede duplicarlo: la pantalla cruza las zonas por nombre → cruzar por ID
+- [x] A4. Clientes por NIT: se actualiza todo lo que cambió (sin dos casillas); las sedes que comparten NIT
+      (227 activos) se reconocen por nombre o teléfono; el NIT no se cambia por carga
+- [x] A5. Exportar en Excel con los códigos como texto: hay 61 códigos «2434-1» que Excel convierte en fecha
+- [x] A6. Pantalla simple: tres listas con su llave, «Descargar», «Subir», y el antes → después de cada cambio
+- **Resultado A (15/12):** decisión 022. Con los datos reales, bajar y volver a subir sin tocar da 0 cambios y 0
+  avisos en las tres listas; el archivo de Johan (solo código y nombre) detecta los nombres. Mirado en el navegador,
+  escritorio y celular. De paso: el «Chat de avisos» de cada motorizado salía siempre vacío en pantalla, y el menú
+  de Agenda, Cargas, Usuarios y Autorizaciones salía sin íconos. **Falta:** aplicar la migración 044 (con OK)
+
+**B. Resultados en tanda** — propietario, paciente y orden solos; Orden en vez de Análisis; buscador por propietario
+**C. Estados** — menos y automáticos, con «Facturado» a la vista
+**D. Emisión DIAN para todos** — dejarla lista; encenderla es una decisión con fecha (A3: «hasta que realmente lo
+vayamos a usar»)
+**E. Chat** — al final: ERR-207 y la causa de fondo

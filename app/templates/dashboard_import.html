@@ -21,8 +21,11 @@
       <header class="top-header">
         <div>
           <p class="hello-label">Herramientas · Cargas por archivo</p>
-          <h1>Cargar precios, clientes, portafolio o motorizados</h1>
+          <h1>Cargar portafolio, clientes o motorizados</h1>
         </div>
+        {% if mapeo %}
+        <div class="header-actions"><a class="ghost-btn" href="{{ url_for('dashboard_import.cargas_page') }}"><i data-lucide="upload"></i>Subir otro archivo</a></div>
+        {% endif %}
       </header>
 
       {% with messages = get_flashed_messages(with_categories=true) %}
@@ -31,11 +34,12 @@
         {% endfor %}
       {% endwith %}
 
+      {% if not mapeo %}
       <section class="card">
         <div class="card-head">
           <div>
             <h3>Subir un archivo</h3>
-            <p>CSV (con coma, punto y coma o tabulación) o Excel (.xlsx). Primero se muestra qué va a pasar: nada se guarda hasta que lo confirmes.</p>
+            <p>Excel (.xlsx) o CSV. Primero ves el antes y el después de cada cambio: nada se guarda hasta que lo confirmes.</p>
           </div>
         </div>
         {% if tipos %}
@@ -50,123 +54,50 @@
             </label>
             <label>Archivo<input name="csv" type="file" accept=".csv,.txt,.xlsx,text/csv" required></label>
           </div>
-          <label class="portal-check"><input type="checkbox" name="actualizar"> En clientes: actualizar también los datos que cambiaron (no solo completar los vacíos)</label>
-          <label class="portal-check"><input type="checkbox" name="renombrar"> En clientes: actualizar también los <strong>nombres</strong> (cruza por NIT; no cambia sedes que comparten NIT)</label>
-          <p class="muted-text">Las columnas se reconocen por su nombre y en cualquier orden; si alguna no se reconoce, en el siguiente paso eliges cuál es cuál.</p>
           <div class="portal-upload-actions">
             <button type="submit" class="primary-btn"><i data-lucide="search"></i>Ver qué va a pasar</button>
           </div>
         </form>
-        <p class="muted-text" style="padding:0 12px 4px">Ejemplos en Excel (20 filas, listos para subir y ver el plan):
-          {% for clave, nombre in tipos.items() %}<a href="{{ url_for('dashboard_import.ejemplo', tipo=clave) }}"><i data-lucide="file-spreadsheet" style="width:14px;height:14px;vertical-align:-2px"></i> {{ nombre }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
-        </p>
-        <p class="muted-text" style="padding:0 12px 4px">Plantillas en Excel (encabezados listos y desplegables para especie, tipo, sí/no y motorizado):
-          {% for clave, nombre in tipos.items() %}<a href="{{ url_for('dashboard_import.plantilla', tipo=clave) }}">{{ nombre }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
-          <span style="opacity:.7">(en CSV: {% for clave, nombre in tipos.items() %}<a href="{{ url_for('dashboard_import.plantilla', tipo=clave, formato='csv') }}">{{ nombre|lower }}</a>{% if not loop.last %}, {% endif %}{% endfor %})</span>
-        </p>
-        <p class="muted-text" style="padding:0 12px 12px">Exportar la lista actual para corregirla y volver a subirla:
-          {% for clave in ['clientes', 'precios', 'portafolio', 'motorizados'] if clave in tipos %}<a href="{{ url_for('dashboard_import.exportar', tipo=clave) }}">{{ 'Catálogo completo' if clave == 'portafolio' else tipos[clave] }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
-        </p>
         {% else %}
-        <p class="muted-text" style="padding:12px">Tu perfil no tiene cargas habilitadas: cargar precios, clientes o motorizados exige poder modificarlos.</p>
+        <p class="muted-text" style="padding:12px">Tu perfil no tiene cargas habilitadas: cargar el portafolio, clientes o motorizados exige poder modificarlos.</p>
         {% endif %}
       </section>
 
-      {% if mapeo %}{% include '_import_columnas.html' %}{% endif %}
-
-      {% if plan %}
+      {% if tipos %}
       <section class="card">
         <div class="card-head">
           <div>
-            <h3>{{ plan.titulo }} · {{ plan.archivo }}</h3>
-            <p>{{ plan.leidas }} fila{{ '' if plan.leidas == 1 else 's' }} leída{{ '' if plan.leidas == 1 else 's' }}.
-               {{ plan.crear|length }} a crear, {{ plan.actualizar|length }} a actualizar,
-               {{ plan.iguales }} sin cambios, {{ plan.errores|length }} con problemas.</p>
+            <h3>Descargar una lista para corregirla</h3>
+            <p>Descarga la lista actual, cambia lo que necesites y súbela arriba. Puedes borrar las filas y las columnas que no uses, menos la llave.</p>
           </div>
         </div>
-
-        {% if plan.ignorados %}
-        <p class="muted-text" style="padding:0 12px">Columnas que no se reconocieron y se ignoran: {{ plan.ignorados|join(', ') }}</p>
-        {% endif %}
-
-        {% if plan.actualizar %}
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Qué cambia</th><th>Antes</th><th>Después</th></tr></thead>
+            <thead><tr><th>Lista</th><th>Llave</th><th>Lo que se puede cambiar</th><th>Para agregar</th><th>Descargar</th></tr></thead>
             <tbody>
-              {% for c in plan.actualizar[:100] %}
+              {% for clave, nombre in tipos.items() %}
               <tr>
-                {% if plan.tipo == 'precios' %}
-                <td>{{ c.code }} · {{ c.name }}</td><td>{{ c.antes | money }}</td><td><strong>{{ c.despues | money }}</strong></td>
-                {% else %}
-                <td>{{ c.clinic_name }}</td>
-                <td class="muted-text">{% for campo in c.cambios if campo != 'courier_id' %}{{ etiquetas.get(campo, campo) }}: {{ (c.antes or {}).get(campo) or 'sin dato' }}{% if not loop.last %} · {% endif %}{% endfor %}</td>
-                <td>{% for campo, valor in c.cambios.items() %}<strong>{{ 'Motorizado' if campo == 'courier_id' else etiquetas.get(campo, campo) }}</strong>{% if campo != 'courier_id' %}: {{ valor }}{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</td>
-                {% endif %}
+                <td><strong>{{ nombre }}</strong></td>
+                <td><span class="status-badge">{{ llaves[clave].llave }}</span></td>
+                <td>{{ llaves[clave].cambia }}</td>
+                <td>{{ llaves[clave].agregar }}</td>
+                <td style="white-space:nowrap">
+                  <a class="ghost-btn small" href="{{ url_for('dashboard_import.exportar', tipo=clave) }}"><i data-lucide="download"></i>Lista actual</a>
+                  <a class="muted-text" style="margin-left:8px" href="{{ url_for('dashboard_import.plantilla', tipo=clave) }}">Plantilla</a>
+                  <a class="muted-text" style="margin-left:8px" href="{{ url_for('dashboard_import.ejemplo', tipo=clave) }}">Ejemplo</a>
+                </td>
               </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
-        {% if plan.actualizar|length > 100 %}<p class="muted-text" style="padding:0 12px">Se muestran las primeras 100 de {{ plan.actualizar|length }}.</p>{% endif %}
-        {% endif %}
-
-        {% if plan.crear %}
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Se va a crear</th><th>Detalle</th></tr></thead>
-            <tbody>
-              {% for c in plan.crear[:100] %}
-              <tr>
-                {% if plan.tipo == 'clientes' %}
-                <td>{{ c.clinic_name }}</td><td class="muted-text">NIT {{ c.tax_id or '—' }} · {{ c.address or 'sin dirección' }}{% if c.city %} · {{ c.city }}{% endif %}</td>
-                {% elif plan.tipo == 'motorizados' %}
-                <td>{{ c.name }}</td><td class="muted-text">{{ c.phone or 'sin teléfono' }}</td>
-                {% else %}
-                <td>{{ c.code }} · {{ c.name }}</td>
-                <td class="muted-text">{{ c.price | money }} · {{ 'Perfil' if c.tabla == 'catalog_profiles' else 'Análisis' }}{% if c.species %} · {{ c.species }}{% endif %}</td>
-                {% endif %}
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        {% if plan.crear|length > 100 %}<p class="muted-text" style="padding:0 12px">Se muestran los primeros 100 de {{ plan.crear|length }}.</p>{% endif %}
-        {% endif %}
-
-        {% if plan.nombres_sin_cambiar %}
-        {# A3 (25/11): cambió 11 nombres y la vista previa decía «sin cambios» sin explicar por qué. #}
-        <div class="approval-notice" style="margin:12px">
-          <strong>{{ plan.nombres_sin_cambiar|length }} cliente(s) tienen en el archivo un nombre distinto al registrado
-            y NO se van a cambiar,</strong> porque la casilla «Actualizar también los <strong>nombres</strong>» está sin marcar.
-          <ul>{% for n in plan.nombres_sin_cambiar[:20] %}<li>{{ n.antes }} → <strong>{{ n.despues }}</strong></li>{% endfor %}</ul>
-          {% if plan.nombres_sin_cambiar|length > 20 %}<p>… y {{ plan.nombres_sin_cambiar|length - 20 }} más.</p>{% endif %}
-          <button type="submit" form="form-columnas" class="primary-btn"
-                  onclick="var c=document.querySelector('#form-columnas [name=renombrar]'); if (c) c.checked=true;">
-            <i data-lucide="pencil-line"></i>Volver a previsualizar cambiando los nombres</button>
-        </div>
-        {% endif %}
-
-        {% if plan.errores %}
-        <div class="approval-notice error" style="margin:12px">
-          <strong>{{ plan.errores|length }} fila(s) que no se van a tocar:</strong>
-          <ul>{% for e in plan.errores[:20] %}<li>{{ e }}</li>{% endfor %}</ul>
-          {% if plan.errores|length > 20 %}<p>… y {{ plan.errores|length - 20 }} más.</p>{% endif %}
-        </div>
-        {% endif %}
-
-        {% if plan.crear or plan.actualizar %}
-        <form method="post" action="{{ url_for('dashboard_import.aplicar') }}" class="portal-upload-actions">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <input type="hidden" name="plan" value="{{ plan_json }}">
-          <button type="submit" class="primary-btn"><i data-lucide="check"></i>Aplicar estos cambios</button>
-          <a class="ghost-btn" href="{{ url_for('dashboard_import.cargas_page') }}">Cancelar</a>
-        </form>
-        {% else %}
-        <p class="muted-text" style="padding:12px">No hay nada para aplicar con este archivo.</p>
-        {% endif %}
+        <p class="muted-text" style="margin:10px 0 0">La llave dice de quién es cada fila y no se cambia por carga. Una celda vacía no borra nada: deja el dato como está.</p>
       </section>
       {% endif %}
+      {% endif %}
+
+      {% if plan %}{% include '_import_plan.html' %}{% endif %}
+      {% if mapeo %}{% include '_import_columnas.html' %}{% endif %}
     </main>
   </div>
   <script src="{{ url_for('static', filename='os-fx.js') }}?v=9" defer></script>

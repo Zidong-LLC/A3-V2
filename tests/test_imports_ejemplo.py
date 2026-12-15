@@ -2,11 +2,11 @@
 se suben tal cual y el plan sale sin errores."""
 import pytest
 
-from app import imports, imports_aplicar, imports_ejemplo
+from app import imports, imports_aplicar, imports_catalogo, imports_ejemplo
 from app import imports_archivo as archivo
 from app.main import app
 
-TIPOS = ("clientes", "precios", "portafolio", "motorizados")
+TIPOS = ("clientes", "portafolio", "motorizados")
 
 
 def _leer(tipo):
@@ -34,20 +34,15 @@ def test_clientes_de_ejemplo_se_crean_todos_con_su_motorizado():
     assert len({c["tax_id"] for c in plan["crear"]}) == 20, "NIT distintos"
 
 
-def test_precios_de_ejemplo_son_los_del_catalogo_y_no_cambian_nada():
-    _, _, _, filas = _leer("precios")
-    catalogo = [{"code": c, "name": n, "price": p} for c, n, p in imports_ejemplo.PRECIOS_REALES]
-    plan = imports.plan_precios(filas, catalogo, [])
-    assert plan["iguales"] == 20 and plan["actualizar"] == [] and plan["errores"] == []
-
-
 def test_portafolio_de_ejemplo_crea_16_analisis_y_4_perfiles():
     _, _, _, filas = _leer("portafolio")
-    plan = imports.plan_portafolio(filas, [], [])
+    plan = imports_catalogo.plan_catalogo(filas, [], [])
     assert len(plan["crear"]) == 20 and plan["errores"] == []
     assert sum(c["tabla"] == "catalog_profiles" for c in plan["crear"]) == 4
     assert {c["species"] for c in plan["crear"]} <= {"canino", "felino", "ambos"}
-    assert all(c["category"] and c["sample"] for c in plan["crear"])
+    assert all(c["category"] for c in plan["crear"])
+    # La muestra es de los análisis y la composición, de los perfiles: el bot la lee al cotizar.
+    assert all(c["sample"] if c["tabla"] == "catalog_tests" else c["description"] for c in plan["crear"])
 
 
 def test_motorizados_de_ejemplo_se_crean_con_telefono():

@@ -44,3 +44,6 @@
     <a href="{{ url_for('dashboard.logout') }}" class="menu-link"><i data-lucide="log-out"></i><span>Cerrar sesion</span></a>
   </div>
 </aside>
+{# Los íconos se inician acá, una vez para todas: Agenda, Cargas, Usuarios y Autorizaciones
+   cargaban la librería y nunca la iniciaban, así que su menú salía sin íconos. #}
+<script>window.addEventListener('DOMContentLoaded', function () { if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true', focusable: 'false' } }); });</script>

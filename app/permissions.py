@@ -107,9 +107,8 @@ LIBRES = frozenset({"dashboard.login", "dashboard.logout", "dashboard.root",
                     "dashboard.get_column_prefs", "dashboard.save_column_prefs"})
 
 # Qué módulo hace falta gestionar para cada tipo de carga masiva: Cargas es la puerta,
-# pero cargar precios exige poder cambiar precios, y cargar clientes, gestionar clientes.
-MODULO_DE_CARGA = {"precios": "precios", "portafolio": "precios", "clientes": "clientes",
-                   "motorizados": "motorizados"}
+# pero cargar el portafolio exige poder cambiar precios, y cargar clientes, gestionar clientes.
+MODULO_DE_CARGA = {"portafolio": "precios", "clientes": "clientes", "motorizados": "motorizados"}
 
 
 def nivel(perfil: str | None, modulo: str) -> int:

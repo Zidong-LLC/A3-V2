@@ -2,11 +2,9 @@
 
 Las plantillas CSV traen una sola fila y no muestran cómo se ve un archivo real. Acá va un
 .xlsx por tipo con 20 filas verosímiles, encabezado con los colores de A3, anchos de columna
-y una segunda hoja «Cómo usar». La carga lee la PRIMERA hoja, con los mismos encabezados que
-las plantillas, así que el ejemplo se puede subir tal cual para ver el plan.
-
-Los datos son inventados (clientes, motorizados y portafolio) salvo los precios, que usan
-códigos y valores reales del catálogo: subirlos da «sin cambios» y no toca nada.
+y una segunda hoja «Cómo usar», con los mismos encabezados que las plantillas: el ejemplo se
+puede subir tal cual para ver el plan. Los datos son inventados. `libro_de_datos` arma también
+la lista actual que se descarga para corregir (`app/imports_exportar.py`).
 """
 import io
 
@@ -33,19 +31,7 @@ _CALLES = ("Cl 45 Sur # 78-12", "Cra 91 # 139-20", "Cl 80 # 70-15", "Cra 7 # 116
            "Cl 3 # 10-45", "Cra 9 # 12-30", "Cl 125 # 19-60", "Cra 80 # 65 Sur-10", "Cl 72 # 20-33",
            "Cra 50 # 22-17", "Cl 134 # 55-28", "Cra 11 # 15-70", "Cl 100 # 8-25", "Cra 68 # 35-40")
 
-PRECIOS_REALES = [
-    ("1101", "Cuadro Hemático Completo", 14000), ("1102", "Prueba Cruzada de Coombs", 28000),
-    ("1103", "Recuento de Plaquetas", 7000), ("1104", "Recuento de Reticulocitos", 8000),
-    ("1105", "Hemoparásitos", 10000), ("1106", "Hemoglobina y Hematocrito", 8000),
-    ("1107", "Células L.E. (Manual)", 22000), ("1108", "Hemocitología (Registro Fotográfico)", 18000),
-    ("1109", "Prueba de Coombs", 28000), ("1201", "PT (Tiempo de Protrombina)", 18000),
-    ("1202", "PTT (Tiempo parcial de Tromboplastina)", 18000), ("1203", "Dímero D - Vcheck", 65000),
-    ("1701", "Coprológico", 12000), ("1702", "Coproscópico", 15000),
-    ("2057", "Panleucopenia Felina (Antígeno)", 55000), ("2067", "Panleucopenia Vcheck (Antígeno)", 63000),
-    ("101", "Perfil Parasitológico I", 30000), ("102", "Perfil Parasitológico II", 23000),
-    ("103", "Perfil Parasitológico III", 40000), ("104", "Perfil Parasitológico IV", 25000),
-]
-
+# Código, nombre, precio, tipo, categoría, especie, muestra (análisis) y qué incluye (perfiles).
 _PORTAFOLIO = [
     ("9901", "Ácido Fólico", 48000, "analisis", "Química", "ambos", "Tubo Rojo o Amarillo"),
     ("9902", "Vitamina B12", 52000, "analisis", "Química", "ambos", "Tubo Rojo o Amarillo"),
@@ -63,10 +49,10 @@ _PORTAFOLIO = [
     ("9914", "Parvovirus (Antígeno)", 38000, "analisis", "Inmunológico", "canino", "Materia Fecal"),
     ("9915", "Fibrinógeno", 18000, "analisis", "Coagulación", "ambos", "Tubo Tapa Azul con 3/4 de sangre"),
     ("9916", "Relación Proteína/Creatinina en Orina", 30000, "analisis", "Uroanálisis", "ambos", "Orina"),
-    ("9917", "Perfil Geriátrico Canino", 120000, "perfil", "Perfiles", "canino", "Tubo Rojo o Amarillo y Tapa Morada"),
-    ("9918", "Perfil Geriátrico Felino", 125000, "perfil", "Perfiles", "felino", "Tubo Rojo o Amarillo y Tapa Morada"),
-    ("9919", "Perfil Hepático Completo", 85000, "perfil", "Perfiles", "ambos", "Tubo Rojo o Amarillo"),
-    ("9920", "Perfil Tiroideo Felino", 90000, "perfil", "Perfiles", "felino", "Tubo Rojo o Amarillo"),
+    ("9917", "Perfil Geriátrico Canino", 120000, "perfil", "Perfiles", "canino", "", "Cuadro Hemático, ALT, Creatinina, T4 Total"),
+    ("9918", "Perfil Geriátrico Felino", 125000, "perfil", "Perfiles", "felino", "", "Cuadro Hemático, ALT, Creatinina, T4 Total"),
+    ("9919", "Perfil Hepático Completo", 85000, "perfil", "Perfiles", "ambos", "", "ALT, AST, Fosfatasa Alcalina, Albúmina"),
+    ("9920", "Perfil Tiroideo Felino", 90000, "perfil", "Perfiles", "felino", "", "T4 Total, TSH"),
 ]
 
 _MOTORIZADOS = ("Camilo Andrés Torres", "Juan Pablo Ríos", "Oscar Mauricio Pérez", "Wilson Castañeda",
@@ -100,36 +86,35 @@ def _clientes() -> list[list]:
         lugar = _LOCALIDADES[i - 1]
         zona, municipio = ("", lugar) if lugar in _MUNICIPIOS else (lugar, "Bogotá")
         filas.append([nombre, _nit(i), _telefono(i), _CALLES[i - 1], zona, municipio,
-                      _correo(nombre, i), "si" if i % 3 else "no", _MOTORIZADOS_A3[i % len(_MOTORIZADOS_A3)]])
+                      _correo(nombre, i), "si" if i % 3 else "no", _MOTORIZADOS_A3[i % len(_MOTORIZADOS_A3)], "si"])
     return filas
 
 
 EJEMPLOS = {
-    "clientes": (["nombre", "nit", "telefono", "direccion", "zona", "municipio", "correo", "factura electronica", "motorizado"],
-                 _clientes),
-    "precios": (["codigo", "nombre", "precio"], lambda: [list(f) for f in PRECIOS_REALES]),
-    "portafolio": (["codigo", "nombre", "precio", "tipo", "categoria", "especie", "muestra"],
-                   lambda: [list(f) for f in _PORTAFOLIO]),
-    "motorizados": (["nombre", "telefono"], lambda: [[n, _telefono(i + 40)] for i, n in enumerate(_MOTORIZADOS)]),
+    "clientes": (["nombre", "nit", "telefono", "direccion", "zona", "municipio", "correo", "factura electronica",
+                  "motorizado", "activo"], _clientes),
+    "portafolio": (["codigo", "nombre", "precio", "tipo", "categoria", "especie", "muestra", "incluye"],
+                   lambda: [(list(f) + [""])[:8] for f in _PORTAFOLIO]),
+    "motorizados": (["id", "nombre", "telefono", "activo"],
+                    lambda: [["", n, _telefono(i + 40), "si"] for i, n in enumerate(_MOTORIZADOS)]),
 }
 
 _COMO_USAR = {
-    "clientes": ("Un cliente por fila. Con el NIT se cruza contra la base: si ya existe, solo se completan los datos "
-                 "vacíos (o se actualizan, si marcas la casilla). Sedes con el mismo NIT: se reconocen por el nombre. "
-                 "Zona = localidad de Bogotá (con ella el bot asigna motorizado); municipio para los de afuera. "
-                 "Factura electrónica: si/no. El motorizado se asigna por su nombre tal como está en la plataforma."),
-    "precios": ("Un código por fila con su precio nuevo. Los códigos tienen que existir en el catálogo; la carga "
-                "muestra antes/después y solo cambia los que difieren. Este ejemplo trae los precios actuales: subirlo "
-                "da «sin cambios»."),
-    "portafolio": ("Análisis o perfiles NUEVOS (códigos que todavía no están en el catálogo). Tipo: analisis o perfil. "
-                   "Especie: canino, felino o ambos (vacío = ambos). Categoría obligatoria. Los códigos 99xx de este "
-                   "ejemplo son inventados."),
-    "motorizados": ("Un motorizado por fila: nombre y celular. Si el nombre ya existe se actualiza el teléfono; si no, "
-                    "se crea activo."),
+    "clientes": ("La llave es el NIT: identifica al cliente y no se cambia por carga. Todo lo demás se puede cambiar, "
+                 "también el nombre. Sedes con el mismo NIT: se reconocen por su nombre o su teléfono. Un NIT que no está "
+                 "se crea como cliente nuevo. Zona = localidad de Bogotá; municipio para los de afuera. Factura "
+                 "electrónica y activo: si/no. El motorizado va con su nombre tal como está en la plataforma."),
+    "portafolio": ("La llave es el CÓDIGO: identifica el análisis o el perfil y no se cambia por carga. Todo lo demás se "
+                   "puede cambiar: nombre, precio, categoría, especie, muestra (análisis) y qué incluye (perfiles). Un "
+                   "código que no está se crea: necesita nombre, precio y categoría. Tipo: analisis o perfil. Especie: "
+                   "canino, felino o ambos."),
+    "motorizados": ("La llave es el ID (1, 2, 3…): identifica al motorizado y no se cambia por carga. Con el ID puedes "
+                    "cambiar el nombre, el teléfono y si está activo (si/no). Para agregar uno nuevo, deja el ID vacío."),
 }
-_PASOS = ("1. Deja esta hoja como está o reemplaza las filas por tus datos (los encabezados no se cambian).",
+_PASOS = ("1. Cambia lo que necesites. Puedes borrar las filas y las columnas que no uses, menos la llave.",
           "2. En la plataforma: Herramientas → Cargas por archivo → elige el archivo → «Ver qué va a pasar».",
-          "3. Revisa el plan (qué se crea, qué se actualiza, qué queda igual) y recién ahí «Aplicar estos cambios».",
+          "3. Revisa el antes y el después de cada cambio y recién ahí «Aplicar estos cambios».",
+          "Una celda vacía no borra nada: deja el dato como está.",
           "Acepta también CSV con coma o punto y coma; las columnas se reconocen por su nombre y en cualquier orden.",
           "Una lista SIN encabezado (el código y al lado el precio desde la primera fila) también se reconoce; "
           "y si el código viene pegado al nombre («1101 - Cuadro Hemático»), se separa solo.")
@@ -153,6 +138,14 @@ def _estilizar(hoja, encabezados: list[str]) -> None:
     for indice, nombre in enumerate(encabezados, start=1):
         ancho = max(len(str(c.value or "")) for c in hoja[get_column_letter(indice)])
         hoja.column_dimensions[get_column_letter(indice)].width = min(max(ancho + 3, 12), 46)
+    # Todo como texto menos el precio: sin esto Excel convierte el código «2434-1» en una fecha,
+    # también el que se escribe en una fila nueva (por eso el formato va en la columna entera).
+    for indice, nombre in enumerate(encabezados, start=1):
+        if nombre == "precio":
+            continue
+        hoja.column_dimensions[get_column_letter(indice)].number_format = "@"
+        for celda in hoja[get_column_letter(indice)][1:]:
+            celda.number_format = "@"
     hoja.freeze_panes = "A2"
     hoja.auto_filter.ref = hoja.dimensions
 
@@ -168,17 +161,25 @@ def _hoja_como_usar(libro, tipo: str, titulo: str) -> None:
         ayuda.cell(row=n, column=1, value=paso).alignment = Alignment(wrap_text=True)
 
 
-def ejemplo_xlsx(tipo: str) -> bytes:
-    """El libro de ejemplo del tipo: hoja de datos (la que lee la carga) + hoja «Cómo usar»."""
-    encabezados, filas = EJEMPLOS[tipo]
+def libro_de_datos(tipo: str, encabezados: list[str], filas: list[list], titulo: str) -> bytes:
+    """Hoja de datos (la que lee la carga) + hoja «Cómo usar»."""
     libro = Workbook()
     hoja = libro.active
     hoja.title = tipo.capitalize()
     hoja.append(encabezados)
-    for fila in filas():
-        hoja.append(fila)
+    precio = encabezados.index("precio") if "precio" in encabezados else None
+    for fila in filas:
+        hoja.append(["" if v is None else v if i == precio else str(v) for i, v in enumerate(fila)])
+        for celda in hoja[hoja.max_row]:
+            if celda.data_type == "f":  # un nombre que empieza con «=» es texto, no una fórmula
+                celda.data_type = "s"
     _estilizar(hoja, encabezados)
-    _hoja_como_usar(libro, tipo, f"ejemplo con {len(filas())} filas")
+    _hoja_como_usar(libro, tipo, titulo)
     salida = io.BytesIO()
     libro.save(salida)
     return salida.getvalue()
+
+
+def ejemplo_xlsx(tipo: str) -> bytes:
+    encabezados, filas = EJEMPLOS[tipo]
+    return libro_de_datos(tipo, encabezados, filas(), f"ejemplo con {len(filas())} filas")
