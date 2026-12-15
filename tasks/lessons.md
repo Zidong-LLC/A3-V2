@@ -966,3 +966,12 @@ motorizado.
   cuenta lo que se agregó. Pocas palabras: estado por paso y una etiqueta corta con lo nuevo. Si algo
   depende de una configuración de A3, una nota al pie neutra, no un reproche. Ante la duda sobre cómo era
   un paso, no afirmarlo.
+
+## 2026-12-14 — Lista de problemas de una llamada: estado real primero, y leer lo que se dijo
+- Corrección del usuario: le sugerí arreglar el aviso al motorizado, las etapas y la asignación sin mirar
+  el estado del proyecto, y eso ya estaba resuelto o demostrado en la llamada. Además leí como pedido
+  («recibos de pago automáticos») lo que Sergio dio como ejemplo de lo que él armó.
+- Regla: para cada queja de una transcripción, primero ver qué hay hoy (decisiones, todo.md, código,
+  datos) y recién después decir qué falta. Separar el pedido del ejemplo o la queja general.
+- Si la transcripción parece cortada (la duración del encabezado no coincide con el último minuto),
+  decirlo y pedir el resto antes de dar la lista por completa.

@@ -2285,7 +2285,7 @@ asignar motorizado a un lugar que no es localidad de Bogotá ni municipio cargad
 - [x] Sin escribir en las fichas y sin migración. Decisión 020; 29 tests; suite 2479 passed; pantalla
       renderizada contra la base real (solo GET)
 - [x] Commit 9848221; push + deploy con OK del usuario (11/12, tras ver el diagrama antes/después):
-      495f8f8 vivo en Render 11/12 ~10:20 Bogotá, /health 200, /motorizados pide sesión (302)
+      495f8f8 vivo en Render 11/12 11:26 Bogotá (después de la reunión), /health 200, /motorizados pide sesión (302)
 
 ### C. «Cobrado» de contraentrega por administración — APROBADA (11/12, hoja de aprobación)
 - [x] «Marcar cobrado» en el encabezado de los pedidos contraentrega (solo quien gestiona Facturación;
@@ -2313,3 +2313,20 @@ asignar motorizado a un lugar que no es localidad de Bogotá ni municipio cargad
 - [ ] Corregir en «A3 · Automatización de etapas: antes y después» y su PDF la frase de los 5 clientes:
       Varvet está en Anarvet (código 75, emparejado con otra ficha); los otros 4 parecen cuentas de prueba
 - [ ] Decisión 019; memoria
+
+## Reunión con A3 del 11/12 (10:08 Bogotá) — lo que pidieron, contrastado el 15/12 (nada aplicado aún)
+
+A3 trabaja hasta el jueves 17/12 y vuelve el 15/01. Fuente: transcripción en `video/` (no se sube al repo).
+- [ ] 1. ERR-207: «Agregar otro análisis» cierra la orden (toca el flujo: OK del usuario)
+- [ ] 2. Chat: salida visible para volver atrás o cancelar la orden (toca el flujo: OK)
+- [ ] 3. Carga de resultados en tanda: propietario y orden vacíos en los 9 subidos. El n° de solicitud, la mascota y el
+      propietario vienen impresos en el PDF y el espejo los tiene: leerlos solos. Muestra: 4 de 6 informes reales
+      cruzaron con el espejo. Buscador del portal: sumar propietario; cambiar columna Análisis por Orden
+- [ ] 4. Carga masiva de precios y portafolio: cambiar el nombre por código (hoy no lo cambia ni lo avisa)
+- [ ] 5. Carga masiva de motorizados con ID (hoy la clave es el nombre: cambiarlo crea otro motorizado)
+- [ ] 6. Portal: opción «la muestra se entrega en el laboratorio» (sin recogida ni aviso al motorizado)
+- [ ] 7. Etapas: el selector lista 9 (7 + «Recibida» y «En ruta»); A3 pide menos y ver «Facturado»
+- [ ] 8. Emisión a la DIAN para TODOS (38:10, «si es el caso hacemos nota de crédito»). Hoy «manual». OK explícito
+      y encender recién al empezar a usarla: los pedidos de prueba también se emitirían
+- [ ] 9. Reconocer al cliente por su número de WhatsApp (290 de 736 activos tienen celular válido; toca el flujo: OK)
+- [ ] 10. Chat que ofrezca el link del portal (A3 prefiere la web; toca el flujo: OK)

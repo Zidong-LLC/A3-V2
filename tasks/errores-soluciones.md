@@ -5521,3 +5521,19 @@ conversaciones" teniendolas todas delante.
   («otra orden» en la pregunta de observaciones cerró la orden; «sí, quiero agregar otro análisis» la
   cerró en vez de agregar; «Agregar coprologico» pidió el nombre del paciente; un «2» saltó a
   resultados). Pendiente de revisar como punto aparte.
+
+## ERR-207 — «1. Agregar otro análisis» cerró la orden y pasó a la siguiente (reunión con A3, 11/12)
+
+- **Fecha:** 2026-12-11, 10:18 Bogotá (chat 5, en vivo frente a A3) · **Estado:** ABIERTO, causa confirmada. Es el
+  mismo caso que ERR-206 dejó anotado el 25/11 como «visto de paso, sin tocar».
+- **Síntoma:** a «¿Agregamos otro análisis a esta orden, o la dejamos así?» la respuesta fue agregar. El bot
+  registró A3-2026-045 sin mostrar el resumen ni pedir confirmación y siguió con «¿Cuál es el nombre del paciente?».
+  No hay mensajes del cliente después: no se colgó, quedó esperando el paciente de otra orden. La hora cerró el pedido.
+- **No fue el tiempo entre mensajes:** los turnos tardaron entre 1,7 y 4,5 s y el que falló, 2,1 s (`system_events`).
+- **Causa raíz:** el modelo leyó «otro análisis» como `another_order` y la frontera de orden (`agent.py`,
+  `quiere_otra = signal == "another_order" or …`) le cree sin mirar que el bot acababa de ofrecer agregar
+  (`_offering_extra_analysis`). Corre antes que `_handle_extra_analysis_answer`, que sí lo resuelve bien.
+- **Reproducido sin modelo real** con el arnés de `tests/test_opciones_cerradas.py`: con `another_order` cierra la
+  orden; con affirm, unclear, provide_data, correction y negate no la cierra. Los tests solo cubrían la opción «2».
+- **Solución propuesta (toca el flujo: espera OK):** con la oferta abierta, la frontera solo corta si el mensaje pide
+  una ORDEN o un PACIENTE (`_wants_new_order_strict`) o trae un paciente nuevo en bloque; «otro análisis» agrega.
