@@ -5,7 +5,7 @@ import contextvars
 from typing import Callable
 from datetime import datetime, timezone
 
-from app import billing, catalog, emision_automatica, opciones_cerradas, pagos, pedidos_abandonados, menu_opcion, propuesta_analisis, state
+from app import billing, catalog, emision_automatica, lectura_directa, opciones_cerradas, pagos, pedidos_abandonados, menu_opcion, propuesta_analisis, state, telefono_cliente
 from app.text import (
     tokenize as _tokenize, as_text_items as _as_text_items, money as _money, catalog_item_key as _catalog_item_key,
     strip_price_text as _strip_price_text, ACCENT_TRANSLATION as _ACCENT_TRANSLATION,
@@ -239,6 +239,10 @@ logger = logging.getLogger(__name__)
 # Fase de la conversación al ENTRAR al turno actual. Alcance de turno (thread-safe con
 # ContextVar), lo setea process_turn al inicio y lo lee el observador de la FSM (3.2) para
 # detectar transiciones de fase no previstas, sin drillear el dato por los ~20 return.
+# Número de WhatsApp de quien escribe (vacío en otros canales) y cómo se entendió el turno, para
+# el registro del sistema: sin eso, las fallas del 17/11 hubo que deducirlas (ERR-209).
+_turn_telefono: contextvars.ContextVar[str] = contextvars.ContextVar("turn_telefono", default="")
+_turn_lectura: contextvars.ContextVar[dict] = contextvars.ContextVar("turn_lectura", default={})
 _turn_prev_phase: contextvars.ContextVar[str] = contextvars.ContextVar(
     "turn_prev_phase", default=""
 )
@@ -1183,8 +1187,18 @@ def _start_followup_service_order_response(fields: dict, user_message: str = "")
     lines = ["Perfecto, creamos otra orden de servicio. Mantengo estos datos de la orden anterior:"]
     for label, value in reused:
         lines.append(f"- {label}: {value}")
-    cambiables = "dirección, médico o análisis" if PEDIDOS_ENABLED else "dirección, médico, forma de pago o análisis"
-    lines.append(f"¿Confirmas o quieres cambiar alguno ({cambiables})?")
+    # Solo se ofrece cambiar lo que se acaba de mostrar: el 17/11 y el 28/11 aparecía «Cambiar el
+    # análisis» en una orden que todavía no tenía ninguno (ERR-209).
+    mostrados = {label for label, _ in reused}
+    cambiables = [nombre for rotulo, nombre in (
+        (_FIELD_LABELS["pickup_address"], "dirección"), (_FIELD_LABELS["requesting_doctor"], "médico"),
+        (_FIELD_LABELS["payment_method"], "forma de pago"), ("análisis", "análisis"),
+    ) if rotulo.capitalize() in mostrados]
+    if cambiables:
+        lista = " o ".join([", ".join(cambiables[:-1]), cambiables[-1]] if len(cambiables) > 1 else cambiables)
+        lines.append(f"¿Confirmas o quieres cambiar alguno ({lista})?")
+    else:
+        lines.append("¿Confirmas?")
     return _base_route_response("\n".join(lines), fields)
 
 
@@ -2416,6 +2430,7 @@ def _finalize_request(chat_id: str, session: dict, ai_response: dict, started_fr
         if isinstance(order_info, dict):
             ai_response["captured_fields"]["_last_request_id"] = order_info.get("request_id")
             ai_response["captured_fields"]["_last_order_number"] = order_info.get("order_number")
+        telefono_cliente.recordar(_turn_telefono.get(), session.get("client_id"))
     if ai_response.get("intent") == "route_scheduling" and session.get("client_id"):
         courier = db.get_courier_for_client(session["client_id"])
         if courier:
@@ -3202,10 +3217,18 @@ def _order_boundary_response(session: dict, ai_response: dict, prev: dict,
     # otra! ... ¿Cuál es la dirección?" descarrilando la conversación desde el turno 5.
     _hay_orden_en_curso = bool(prev.get("patient_name") or prev.get("exam_type")
                                or prev.get("selected_tests") or prev.get("_selected_profile_code"))
-    quiere_otra = (signal == "another_order" or _wants_new_order_strict(user_message))         and _hay_orden_en_curso
     nombre_nuevo = bool(fields.get("patient_name") and prev.get("patient_name")
                         and str(fields["patient_name"]).strip().lower()
                         != str(prev["patient_name"]).strip().lower())
+    # La señal sola NO registra la orden cuando se está hablando del ANÁLISIS: con la oferta
+    # «¿Agregamos otro análisis…?» abierta, o si el mensaje lo nombra, el modelo leyó «quiero
+    # agregar otro análisis» como otra orden (17/11 y 11/12, ERR-207). Ahí hace falta que el
+    # cliente nombre la orden o al paciente.
+    _tema_analisis = bool(prev.get("_offering_extra_analysis")
+                          or set(_tokenize(user_message)) & (_ANALYSIS_TOKENS - {"muestra", "muestras"}))
+    quiere_otra = _hay_orden_en_curso and (
+        _wants_new_order_strict(user_message)
+        or (signal == "another_order" and (nombre_nuevo or not _tema_analisis)))
     cambiados = sum(1 for f in _CAMPOS_PACIENTE
                     if fields.get(f) and fields.get(f) != prev.get(f))
     orden_cargada = bool(prev.get("patient_name") and (
@@ -3274,6 +3297,42 @@ def _order_boundary_response(session: dict, ai_response: dict, prev: dict,
             pass
     cerrado["boundary_next"] = siguiente
     return cerrado
+
+
+def _salir_de_la_orden_vacia(session: dict, ai_response: dict, prev: dict, user_message: str,
+                             history: list[dict]) -> dict | None:
+    """El cliente abrió otra orden y, antes de dar nada del paciente, dice que no va (ERR-209).
+    Se descarta la orden vacía y se vuelve al pedido: al pago, o a la pregunta de siempre si
+    contestó un «no» pelado. La orden anterior ya está registrada; acá no se anula nada."""
+    if not PEDIDOS_ENABLED or _turn_prev_phase.get() in TERMINAL_PHASES:
+        return None
+    if not (session.get("client_id") or prev.get("_client_found")):
+        return None
+    hay_ordenes = bool(prev.get("_pedido_id") and prev.get("_pedido_ordenes"))
+    recien_descartada = "no queda registrada" in _last_bot_message(history)
+    if not hay_ordenes and not recien_descartada:
+        return None
+    que_hace = lectura_directa.sin_mas_ordenes(prev, user_message, ai_response.get("user_intent_signal"))
+    if not que_hace:
+        return None
+    campos = dict(prev)
+    _reset_order_fields(campos)
+    campos.pop("_stable_confirm_pending", None)
+    if not hay_ordenes:  # descartó la única orden que había: no queda nada por cobrar
+        resp = _base_route_response(FAREWELL_REPLY, campos)
+        resp["phase"] = "fase_6_cierre"
+        return resp
+    campos["_order_registered"] = True  # la última orden del pedido, que es la que queda
+    pago = _payment_method_from_text(user_message)
+    if que_hace == "cerrar" and pago:
+        return _close_pedido_turn(session, campos, pago)
+    if que_hace == "cerrar":
+        campos["_pedido_awaiting_payment"] = True
+    else:
+        campos["_pedido_offer_pending"] = True
+    resp = _base_route_response(PEDIDO_CLOSING_QUESTION if que_hace == "cerrar" else PEDIDO_OFFER_REASK, campos)
+    resp[_SKIP_REQUEST_CREATION] = True
+    return resp
 
 
 def _consume_boundary_next(session: dict, ai_response: dict) -> None:
@@ -3458,12 +3517,20 @@ def _candado_provenancia_paciente(fields: dict, prev_captured: dict, user_messag
             fields.pop(campo, None)
 
 
+def lectura_del_turno() -> dict:
+    """Fase, intención, señal y opción del último turno de este hilo. Sin texto del cliente."""
+    return dict(_turn_lectura.get())
+
+
 def process_turn(
     chat_id: str,
     user_message: str,
     on_progress: Callable[[str], None] | None = None,
     channel: str = "telegram",
+    telefono: str = "",
 ) -> str | None:
+    _turn_telefono.set(telefono if channel == "whatsapp" else "")
+    _turn_lectura.set({})
     session = db.get_or_create_session(chat_id, channel=channel)
     session["channel"] = channel
     history = db.get_recent_messages(chat_id, limit=8)
@@ -3488,9 +3555,16 @@ def process_turn(
     if history and _conversacion_vencida(chat_id):
         db.clear_client_from_session(chat_id)
         return _persist_turn(chat_id, user_message, _reinicio_por_inactividad())
-    # «2» a una pregunta cerrada con opciones numeradas → el texto que el flujo entiende.
-    # Va antes de cualquier lectura del mensaje; la marca se borra en el mismo acto.
-    user_message = opciones_cerradas.traducir(prev_fields, user_message)
+    # «2» a una pregunta cerrada con opciones numeradas → el texto que el flujo entiende y lo
+    # que esa opción significa. Va antes de cualquier lectura del mensaje; la marca se borra
+    # en el mismo acto.
+    user_message, _opcion = opciones_cerradas.leer(prev_fields, user_message)
+    # El número no está en la lista: se repite la pregunta. Se arma acá, con el estado intacto
+    # (más abajo la fase terminal lo reinicia), y se envía en el punto del modelo.
+    _repregunta = (lectura_directa.repetir_pregunta(session, prev_fields, history)
+                   if _opcion == opciones_cerradas.FUERA_DE_LISTA else None)
+    if _opcion == opciones_cerradas.FUERA_DE_LISTA:
+        _opcion = None
 
     # ERR-088: el escalado por "no encuentro tu registro" SÍ se puede deshacer, pero solo
     # con un identificador que exista en la base. Cualquier otro mensaje mantiene el
@@ -3777,13 +3851,24 @@ def process_turn(
                 f"Para cualquier otro campo que no tengas recordado, pídelo normal, sin reofrecer otro dato."
             )
 
-    ai_response = ai.generate_turn(
+    # Una opción elegida de la lista no se interpreta: ya se sabe qué dice (ERR-207/209).
+    _directa = (_repregunta or (_opcion and lectura_directa.respuesta_de_opcion(
+        session, prev_captured, user_message, _opcion))
+        or lectura_directa.opcion_del_menu(session, prev_captured, history, user_message))
+    ai_response = _directa or ai.generate_turn(
         session=session,
         history=history,
         user_message=user_message,
         pending_intents=pending,
         catalog_context=catalog_ctx,
     )
+    _turn_lectura.set({"fase": _turn_prev_phase.get(), "intencion": ai_response.get("intent"),
+                       "senal": ai_response.get("user_intent_signal"), "opcion_elegida": bool(_directa)})
+    if _repregunta:
+        return _persist_turn(chat_id, user_message, _repregunta)
+    lectura_directa.tomar_observacion(ai_response, history, user_message)
+    if entry_intent == "route_scheduling" and _turn_prev_phase.get() not in TERMINAL_PHASES:
+        lectura_directa.numero_suelto(session, prev_captured, ai_response, user_message)
 
     fields = ai_response.get("captured_fields", {})
 
@@ -3803,6 +3888,10 @@ def process_turn(
     # agregan por sus propias vías (mensaje + catálogo) y no pasan por este filtro.
     _candado_provenancia_tests(fields, prev_captured, user_message)
     _candado_provenancia_paciente(fields, prev_captured, user_message)
+    if not _opcion:
+        lectura_directa.descartar_no_dicho(fields, prev_captured, history, user_message)
+    if _opcion and user_message == opciones_cerradas.PIDE_OBSERVACION:
+        return _persist_turn(chat_id, user_message, ai_response)
 
     # Respuesta a una PROPUESTA de análisis, señal-primero (ERR-198; regla del usuario,
     # 2026-11-09: el cliente acepta o rechaza con sus palabras, no con una frase fija).
@@ -3953,6 +4042,9 @@ def process_turn(
     # nuevo en bloque, el turno se resuelve acá, determinístico y FUERA del pipeline — los
     # enforcers de captura no pueden enganchar los códigos del paciente nuevo a la orden que
     # se está cerrando, ni la confirmación pisar el cierre con su resumen.
+    _salida = _salir_de_la_orden_vacia(session, ai_response, prev_captured, user_message, history)
+    if _salida is not None:
+        return _persist_turn(chat_id, user_message, _salida)
     _frontera = _order_boundary_response(session, ai_response, prev_captured, user_message)
     if _frontera is not None:
         if _frontera.get("phase") == "fase_6_cierre":
@@ -4246,6 +4338,12 @@ def process_turn(
     # (_offtrack_count → handoff a la 3.ª), que debe seguir contando estos turnos.
     if (session.get("intent_current") == "route_scheduling"
             and _turn_prev_phase.get() not in TERMINAL_PHASES
+            # «ok» / «bien» a una pregunta de sí o no es un sí, no un saludo: el 17/11 un «ok»
+            # a la dirección recibió «Todo bien, gracias» y la misma pregunta otra vez.
+            and not (_is_bare_confirmation(user_message) and (
+                prev_captured.get("_address_confirmation_pending")
+                or prev_captured.get("_stable_confirm_pending")
+                or _turn_prev_phase.get() == CONFIRMATION_PHASE))
             and _looks_off_topic_smalltalk(user_message)):
         response = _active_route_smalltalk_response(session, dict(prev_captured))
         if response:
@@ -4826,6 +4924,15 @@ def process_turn(
             )
             skip_client_lookup = True
 
+    # El número de WhatsApp ya dice quién es (A3, 11/12): no se le pide el NIT a quien va a
+    # programar. Si ya se le preguntó, o dio un nombre, manda lo que escriba.
+    if (not client and not session.get("client_id") and not skip_client_lookup and _turn_telefono.get()
+            and ai_response.get("intent") == "route_scheduling" and not ai_response.get("requires_handoff")
+            and not any(fields.get(k) for k in ("clinic_name", "tax_id", "_client_match_options",
+                                                "_client_not_found", "_asked_if_new_client"))
+            and not _awaiting_client_identifier(history)):
+        client = telefono_cliente.buscar(_turn_telefono.get())
+
     # Buscar cliente cuando el AI capturó nombre o NIT por primera vez
     client_status_changed = False
     if client and not session.get("client_id"):
@@ -5036,6 +5143,7 @@ def process_turn(
                 # sin filtro, re-entraban los análisis de la orden anterior (ERR-114).
                 _candado_provenancia_tests(fields, prev_captured, user_message)
                 _candado_provenancia_paciente(fields, prev_captured, user_message)
+                lectura_directa.descartar_no_dicho(fields, prev_captured, history, user_message)
 
     was_results = ai_response.get("intent") == "results"
     ai_response = _enforce_results_message(session, ai_response, user_message)

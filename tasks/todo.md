@@ -2379,4 +2379,13 @@ vayamos a usar»)
 - [ ] D6. A3 responde: más numeración, descuentos, Consumidor Final, tiquete POS y fichas con NIT inventado
 - **Resultado D (15/12):** decisión 025. Los 25 pedidos reales que se pueden rearmar dan el total cotizado, el producto
   correcto y su IVA, sin enviar nada. Crear y emitir de verdad: sin probar. Suite 2613
-**E. Chat** — al final: ERR-207 y la causa de fondo
+**E. Chat** — ERR-207 y la causa de fondo (decisión 026)
+- [x] E1. Leer las tres charlas guardadas completas y encontrar la causa común
+- [x] E2. Simulador de charla completa con un modelo que se equivoca a propósito
+- [x] E3. La opción elegida se ejecuta sin el modelo; un número fuera de la lista repregunta
+- [x] E4. Las otras trabas (ERR-209): «ok», fecha copiada, observación inventada, salida de la orden vacía, «Hola»
+- [x] E5. Reconocer a la veterinaria por el número de WhatsApp (migración 045, sin aplicar)
+- [x] E6. Cada turno guarda cómo se entendió
+- [ ] E7. Con OK: probar con el modelo real y por WhatsApp
+- [ ] E8. Textos por aprobar: volver/cancelar, link al portal, agregar un análisis a una orden registrada
+- **Resultado E (15/12):** las pruebas nuevas fallan con el código anterior. 300 charlas al azar terminan bien

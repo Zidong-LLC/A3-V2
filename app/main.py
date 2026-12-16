@@ -8,7 +8,7 @@ from app.config import (
     TELEGRAM_WEBHOOK_SECRET, CHATWOOT_WEBHOOK_SECRET, FLASK_SECRET_KEY, APP_ENV,
     MESSAGE_DEBOUNCE_SECONDS, MESSAGE_DEBOUNCE_MAX_WAIT, PLATFORM_API_TOKEN, ASESOR_ESPERA_MINUTOS,
 )
-from app.agent import process_turn, retomar_tras_demora
+from app.agent import lectura_del_turno, process_turn, retomar_tras_demora
 from app.alerts import notify_error
 from app.results_delivery import deliver_pending
 from app.health import check_all, check_liveness
@@ -187,6 +187,7 @@ def _registrar_turno(canal: str, chat_id: str, inicio: float, ok: bool, respondi
     # Métrica del panel de sistema: cuántos turnos, cuánto tardan, cuántos fallan.
     system_db.registrar("turn", "bot", "info" if ok else "error", "turno", details={
         "channel": canal, "ms": int((time.monotonic() - inicio) * 1000), "ok": ok, "respondido": respondido,
+        **lectura_del_turno(),
     }, chat_id=chat_id)
 
 
@@ -298,7 +299,8 @@ def _process_chatwoot(conversation_id: str, content: str, canal: str = "chatwoot
             _registrar_turno(canal, conversation_id, inicio, ok=False, respondido=False)
         return
     try:
-        reply = process_turn(conversation_id, content, on_progress=_make_progress_callback(chatwoot, conversation_id), channel=canal)
+        reply = process_turn(conversation_id, content, on_progress=_make_progress_callback(chatwoot, conversation_id), channel=canal,
+                             telefono=telefono)
     except Exception as e:
         app.logger.error("Error en process_turn chatwoot %s: %s", conversation_id, e, exc_info=True)
         notify_error(f"turno de {canal}", e, f"conversación {conversation_id}")

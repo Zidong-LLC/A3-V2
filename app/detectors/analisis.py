@@ -327,6 +327,7 @@ def _detect_which_field_is_being_asked(history: list[dict]) -> str | None:
         ("macho o hembra", "sex"),
         ("sexo", "sex"),
         ("edad", "patient_age"),
+        ("tomaron la muestra", "sample_taken_date"),
         ("dirección de retiro", "pickup_address"),
         ("domicilio", "pickup_address"),
         ("retiro", "pickup_address"),

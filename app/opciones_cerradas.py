@@ -8,11 +8,11 @@ cosa.
 Es UN mecanismo para todas las preguntas, sin lógica repetida por pregunta:
 - Al salir, si la respuesta del bot contiene una pregunta cerrada conocida, se le anexan las
   opciones numeradas y se guarda qué significa cada número (`_opciones_cerradas`).
-- Al entrar, si el cliente contesta solo con el número, el mensaje se traduce al texto que el
-  flujo YA entiende antes de interpretarlo. La marca vive un solo turno.
+- Al entrar, si el cliente elige una opción (número, ordinal o su texto), el mensaje se
+  traduce al texto que el flujo YA entiende. La marca vive un solo turno.
+- La opción elegida trae su INTENCIÓN fija (`SENAL`) y el modelo no la interpreta: el 17/11 y
+  el 11/12 leyó «agregar otro análisis» como «otra orden» y registró la orden (ERR-207/209).
 """
-import re
-
 from app.messages import (
     EXTRA_ANALYSIS_OFFER,
     PAYMENT_METHOD_QUESTION,
@@ -20,12 +20,17 @@ from app.messages import (
     PEDIDO_CLOSING_QUESTION,
     PEDIDO_OFFER_REASK,
 )
+from app.text import tokenize
 
 CLAVE = "_opciones_cerradas"
 
 OBSERVACION_PREGUNTA = (
     "Por último, ¿quieres dejar alguna observación para la orden o la registramos sin observaciones?"
 )
+# Respuesta a «Dejar una observación»: lo que el cliente escriba después se guarda tal cual.
+OBSERVACION_ABIERTA = "Claro. ¿Qué observación quieres dejar?"
+PIDE_OBSERVACION = "sí, quiero dejar una observación"
+SIN_OBSERVACIONES = "sin observaciones"
 REOFERTA_ESTABLES = "¿Confirmas o quieres cambiar alguno ("
 
 _OTRA_ORDEN_O_CIERRE = [
@@ -45,8 +50,8 @@ PREGUNTAS: list[tuple[str, list[tuple[str, str]]]] = [
         ("Dejarla así", "no, la dejamos así"),
     ]),
     (OBSERVACION_PREGUNTA, [
-        ("Dejar una observación", "sí, quiero dejar una observación"),
-        ("Sin observaciones", "sin observaciones"),
+        ("Dejar una observación", PIDE_OBSERVACION),
+        ("Sin observaciones", SIN_OBSERVACIONES),
     ]),
     (PEDIDO_CLOSING_PROMPT, _OTRA_ORDEN_O_CIERRE),
     (PEDIDO_OFFER_REASK, _OTRA_ORDEN_O_CIERRE),
@@ -63,7 +68,30 @@ _CAMBIABLES = {
     "pago": ("Cambiar la forma de pago", "quiero cambiar la forma de pago"),
 }
 
-_ELECCION = re.compile(r"^\s*(?:opci[oó]n\s*|la\s*|el\s*|n[uú]mero\s*)?(\d)\s*[.)]?\s*$", re.IGNORECASE)
+# Qué quiso decir el cliente al elegir cada opción (valores de `user_intent_signal`).
+SENAL = {
+    "sí, quiero agregar otro análisis": "affirm",
+    "no, la dejamos así": "negate",
+    PIDE_OBSERVACION: "affirm",
+    SIN_OBSERVACIONES: "negate",
+    "otra orden para otro paciente": "another_order",
+    "no, eso es todo, cerramos el pedido": "farewell",
+    "contraentrega": "provides_requested_data",
+    "pago en línea": "provides_requested_data",
+    "confirmo": "affirm",
+    **{texto: "correction" for _, texto in _CAMBIABLES.values()},
+}
+# El cliente escribió un número que no está en la lista: se repite la pregunta, no se adivina.
+FUERA_DE_LISTA = "fuera_de_lista"
+
+_ETIQUETA = {texto: tokenize(etiqueta) for etiqueta, texto in (
+    [o for _, opciones in PREGUNTAS for o in opciones]
+    + [("Confirmar estos datos", "confirmo")] + list(_CAMBIABLES.values()))}
+_NUMERO = {"uno": "1", "una": "1", "primera": "1", "primero": "1", "dos": "2", "segunda": "2",
+           "segundo": "2", "tres": "3", "tercera": "3", "tercero": "3", "cuatro": "4",
+           "cuarta": "4", "cuarto": "4", "cinco": "5", "quinta": "5", "quinto": "5"}
+_CORTESIA = {"por", "favor", "porfa", "porfavor", "gracias"}
+_ANTES_DEL_NUMERO = {"opcion", "la", "el", "numero"}
 
 
 def _opciones_de(reply: str) -> list[tuple[str, str]] | None:
@@ -76,6 +104,15 @@ def _opciones_de(reply: str) -> list[tuple[str, str]] | None:
     dentro = reply[inicio + len(REOFERTA_ESTABLES):].split(")")[0]
     cambios = [_CAMBIABLES[c] for c in _CAMBIABLES if c in dentro]
     return [("Confirmar estos datos", "confirmo")] + cambios if cambios else None
+
+
+def pregunta_en(texto: str) -> str | None:
+    """La pregunta cerrada que contiene ese mensaje del bot, para poder repetirla."""
+    for pregunta, _ in PREGUNTAS:
+        if pregunta in texto:
+            return pregunta
+    inicio = texto.find(REOFERTA_ESTABLES)
+    return texto[inicio:].split("?")[0] + "?" if inicio >= 0 else None
 
 
 def agregar(ai_response: dict) -> dict:
@@ -99,13 +136,40 @@ def agregar(ai_response: dict) -> dict:
     return ai_response
 
 
-def traducir(prev_captured: dict, user_message: str) -> str:
-    """«2» → el texto de la opción 2. Borra la marca SIEMPRE: las opciones valen solo para
-    la respuesta inmediata; un «2» dos turnos después ya no significa nada."""
+def _tokens(mensaje: str) -> list[str]:
+    return [t for t in tokenize(mensaje or "") if t not in _CORTESIA]
+
+
+def _solo_numero(tokens: list[str]) -> list[str]:
+    return [_NUMERO.get(t, t) for t in tokens if t not in _ANTES_DEL_NUMERO]
+
+
+def numero_en(mensaje: str) -> str | None:
+    """«2», «la dos», «opción 2» → «2». None si el mensaje dice algo más."""
+    numero = _solo_numero(_tokens(mensaje))
+    return numero[0] if len(numero) == 1 and numero[0].isdigit() else None
+
+
+def leer(prev_captured: dict, user_message: str) -> tuple[str, str | None]:
+    """(mensaje, intención): «2», «la segunda» o el texto de la opción → el texto que el flujo
+    entiende y su `SENAL`. Con un número que no está en la lista, `FUERA_DE_LISTA`. Cualquier
+    otra cosa queda intacta y sin intención: la lee el modelo.
+
+    Borra la marca SIEMPRE: las opciones valen solo para la respuesta inmediata; un «2» dos
+    turnos después ya no significa nada."""
     opciones = prev_captured.pop(CLAVE, None) if isinstance(prev_captured, dict) else None
     if not opciones:
-        return user_message
-    m = _ELECCION.match(user_message or "")
-    if not m:
-        return user_message
-    return opciones.get(m.group(1), user_message)
+        return user_message, None
+    tokens, numero = _tokens(user_message), numero_en(user_message)
+    for n, texto in opciones.items():
+        etiqueta = _ETIQUETA.get(texto)
+        if numero == n or (etiqueta and tokens in (etiqueta, [n, *etiqueta])):
+            return texto, SENAL.get(texto)
+    if numero and len(numero) <= 2:
+        return user_message, FUERA_DE_LISTA
+    return user_message, None
+
+
+def traducir(prev_captured: dict, user_message: str) -> str:
+    """Solo el texto de `leer`."""
+    return leer(prev_captured, user_message)[0]

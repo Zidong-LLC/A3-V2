@@ -5524,8 +5524,8 @@ conversaciones" teniendolas todas delante.
 
 ## ERR-207 — «1. Agregar otro análisis» cerró la orden y pasó a la siguiente (reunión con A3, 11/12)
 
-- **Fecha:** 2026-12-11, 10:18 Bogotá (chat 5, en vivo frente a A3) · **Estado:** ABIERTO, causa confirmada. Es el
-  mismo caso que ERR-206 dejó anotado el 25/11 como «visto de paso, sin tocar».
+- **Fecha:** 2026-12-11, 10:18 Bogotá (chat 5, en vivo frente a A3) · **Estado:** CORREGIDO en local el 15/12
+  (decisión 026), sin desplegar. Es el mismo caso que ERR-206 dejó anotado el 25/11 como «visto de paso, sin tocar».
 - **Síntoma:** a «¿Agregamos otro análisis a esta orden, o la dejamos así?» la respuesta fue agregar. El bot
   registró A3-2026-045 sin mostrar el resumen ni pedir confirmación y siguió con «¿Cuál es el nombre del paciente?».
   No hay mensajes del cliente después: no se colgó, quedó esperando el paciente de otra orden. La hora cerró el pedido.
@@ -5535,8 +5535,9 @@ conversaciones" teniendolas todas delante.
   (`_offering_extra_analysis`). Corre antes que `_handle_extra_analysis_answer`, que sí lo resuelve bien.
 - **Reproducido sin modelo real** con el arnés de `tests/test_opciones_cerradas.py`: con `another_order` cierra la
   orden; con affirm, unclear, provide_data, correction y negate no la cierra. Los tests solo cubrían la opción «2».
-- **Solución propuesta (toca el flujo: espera OK):** con la oferta abierta, la frontera solo corta si el mensaje pide
-  una ORDEN o un PACIENTE (`_wants_new_order_strict`) o trae un paciente nuevo en bloque; «otro análisis» agrega.
+- **Solución:** la opción elegida ya no pasa por el modelo, y con la oferta abierta la frontera solo corta si el
+  mensaje pide una ORDEN o un PACIENTE (`_wants_new_order_strict`) o trae un paciente nuevo. La causa de fondo y el
+  resto de las trabas de A3 están en ERR-209.
 
 ## ERR-208 — Los borradores de la plataforma salían sin IVA y con el producto de otro análisis
 
@@ -5556,3 +5557,25 @@ conversaciones" teniendolas todas delante.
 - **Tests:** `tests/test_factura_como_la_de_a3.py` y `tests/test_cobro_pedidos.py` (fallan con el código anterior).
   Simulacro con los pedidos reales sin enviar nada: 25 de 25 con líneas, igual al total cotizado.
 - **Queda para una persona:** corregir o borrar en Alegra los 26 borradores. La plataforma se niega a emitirlos.
+
+## ERR-209 — El bot le preguntaba al modelo qué significaba la opción elegida, y se trababa (17/11, 28/11 y 11/12)
+
+- **Fecha:** 2026-12-15, al leer completas las tres charlas guardadas · **Estado:** CORREGIDO en local, sin desplegar;
+  EN MONITOREO hasta probarlo por WhatsApp con el modelo real.
+- **Causa raíz:** el número elegido se traducía a una frase y el modelo tenía que adivinarla; después, reglas generales
+  (la frontera de orden, el saludo, la consulta de resultados) competían antes que la pregunta abierta.
+- **Síntomas y arreglo de cada uno:**
+  - «1. Agregar otro análisis» registraba la orden (ERR-207) → la opción se ejecuta sin el modelo.
+  - «ok» a la dirección recibía «Todo bien, gracias» → con una pregunta de sí o no abierta, «ok» es sí.
+  - El segundo paciente heredaba «Hoy»; «Coproscópico» saltó al resumen con «sin observaciones» puesto por el
+    modelo → `descartar_no_dicho`.
+  - «No agregar mas ordenes» seguía pidiendo el paciente → `_salir_de_la_orden_vacia`.
+  - «2» suelto saltó a resultados → `numero_suelto` repregunta.
+  - «Cambiar el análisis» sin ninguno cargado → se ofrece cambiar solo lo que se muestra.
+  - «Hola» contaba como NIT equivocado → saludar no suma intento.
+  - «1» al menú de bienvenida cambiaba de respuesta → opciones 1 y 3 con respuesta fija.
+  - «A3-2026-045» se leía «A3-2026» (todas las órdenes del año) → se lee entero.
+- **Verificación:** simulador de charla completa con el modelo equivocándose a propósito; las pruebas nuevas fallan con el
+  código anterior y pasan con el nuevo; 300 charlas al azar terminan con el pedido cerrado, sin órdenes repetidas.
+- **Texto nuevo:** «Claro. ¿Qué observación quieres dejar?» (al elegir «Dejar una observación»). Lo demás ya existía.
+- **Fuera de alcance, espera OK:** volver atrás, agregar un análisis a una orden ya registrada, link al portal.

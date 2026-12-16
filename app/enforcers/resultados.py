@@ -8,6 +8,7 @@ Si la búsqueda falla se cae al mensaje fijo de antes, para que un problema de b
 deje al cliente sin respuesta. Si el turno además dejó pendiente una recogida, se retoma
 la ruta en el mismo turno."""
 import logging
+from app.detectors import _is_greeting_only
 from app.flow import (
     base_route_response as _base_route_response,
     missing_route_field as _missing_route_field,
@@ -60,6 +61,8 @@ def _verificar(session: dict, fields: dict, user_message: str) -> str | None:
         fields.pop(PIDE_KEY, None)
         fields.pop(INTENTOS_KEY, None)
         return None
+    if fields.get(PIDE_KEY) and _is_greeting_only(user_message):
+        return f"¡Hola! Para pasarte el resultado, ¿me confirmas {_DATO[fields[PIDE_KEY]]}?"  # saludar no es fallar
     if fields.get(PIDE_KEY):  # ya se lo pedimos y lo que respondió no concuerda
         intentos = int(fields.get(INTENTOS_KEY) or 0) + 1
         fields[INTENTOS_KEY] = intentos

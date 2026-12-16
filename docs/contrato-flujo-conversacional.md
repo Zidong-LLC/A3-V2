@@ -126,6 +126,9 @@ fase_0_bienvenida → fase_1_clasificacion → fase_2_recogida_datos
 - **Dónde:** `_apply_identification_fallbacks`, `_select_client_match`, bloque
   `_client_match_options` en `process_turn`.
 - **Regla de negocio:** identificar al cliente ANTES de registrar cualquier solicitud.
+- **Ajuste 2026-12-15 (pedido de A3 del 11/12, OK del usuario):** en WhatsApp, si el número ya registró una orden (o es
+  el teléfono de una sola ficha), se saltea la pregunta del NIT y sigue el mensaje aprobado «Perfecto, encontramos X.
+  Tenemos como domicilio de retiro…». No aplica a resultados (`app/telefono_cliente.py`, migración 045).
 - **Estado:** ✅ APROBADO (usuario, 2026-06-22)
 
 ### B3 · Cliente no registrado → escala a Recepción
@@ -353,6 +356,11 @@ fase_0_bienvenida → fase_1_clasificacion → fase_2_recogida_datos
   pendiente no se numeran (los números son del menú). La marca `_opciones_cerradas` vive un turno.
   «Eso es todo» a la oferta cierra y pide el pago lea lo que lea el modelo.
   Tests: `tests/test_opciones_cerradas.py`.
+- **Ajuste 2026-12-15 (pedido del usuario tras la reunión con A3 del 11/12, ERR-207/209, decisión 026):** la opción
+  elegida se ejecuta sin pasar por el modelo; vale el número, «la primera», «uno» o el texto de la opción. Un número
+  que no está en la lista repite la pregunta. «Dejar una observación» pregunta «Claro. ¿Qué observación quieres
+  dejar?» y guarda lo que el cliente escriba. Con la orden nueva todavía vacía, «no más órdenes», «eso es todo»,
+  «pagar» o «cancelar» llevan al pago, y un «no» solo repregunta. La reoferta ofrece cambiar solo lo que muestra.
 - **Ajuste 2026-10-29 (pedido de A3 tras el último test por WhatsApp, OK del usuario): formato de los
   mensajes largos.** Los análisis registrados van uno por línea con el total en su propio bloque; el
   resumen y el registro llevan línea en blanco antes de «Si quieres cambiar…», «¿Confirmas estos

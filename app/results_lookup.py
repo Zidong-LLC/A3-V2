@@ -15,13 +15,18 @@ from app.services import portal_db
 MAX_AUTO_SEND = 3
 MAX_LISTED = 5
 
-_ORDER_RE = re.compile(r"\bA3[-\s]?(\d{3,6})\b", re.IGNORECASE)
+# «A3-2026-045» (año y consecutivo) o el formato corto de antes. El año solo no es una orden:
+# «A3-2026» devolvía los resultados de TODAS las órdenes del año.
+_ORDER_RE = re.compile(r"\bA3[-\s]?(?:(\d{4})[-\s](\d{1,6})|(\d{3,6}))\b", re.IGNORECASE)
 
 
 def order_number_in(text: str) -> str | None:
     """Número de orden legible mencionado en el mensaje (A3-00042)."""
     match = _ORDER_RE.search(text or "")
-    return f"A3-{match.group(1)}" if match else None
+    if not match:
+        return None
+    anio, consecutivo, corto = match.groups()
+    return f"A3-{anio}-{consecutivo.zfill(3)}" if anio else f"A3-{corto}"
 
 
 def label(result: dict) -> str:
