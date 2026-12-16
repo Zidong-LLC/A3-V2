@@ -1003,3 +1003,9 @@ motorizado.
   Así se apagó `ALEGRA_EMISSION_ENABLED`, encendida a mano el 11/12 con OK del usuario.
 - Regla: antes de un push que toque `render.yaml`, comparar cada `value:` con lo que hay en Render, y aplicar las
   migraciones antes del push. Lo que se cambia a mano en Render no puede tener `value:` en ese archivo.
+
+## 2026-12-16 — Una prueba que «salió bien» se relee y se suma
+- El usuario dio la prueba por buena y la charla sonaba perfecta, pero la segunda orden se cobró $44.000 de menos.
+- Regla: después de cada prueba real, comparar lo que el cliente pidió con lo que quedó registrado, análisis por análisis
+  y peso por peso, antes de darla por cerrada.
+- Regla: lo que el bot dice que registra sale de los datos guardados, nunca de lo que el modelo recuerda de la charla.

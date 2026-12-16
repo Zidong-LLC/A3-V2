@@ -5,7 +5,7 @@ import contextvars
 from typing import Callable
 from datetime import datetime, timezone
 
-from app import billing, catalog, coherencia, emision_automatica, lectura_directa, opciones_cerradas, pagos, pedidos_abandonados, menu_opcion, pregunta_abierta, propuesta_analisis, salidas, state, telefono_cliente
+from app import billing, catalog, coherencia, emision_automatica, lectura_directa, mismos_analisis, opciones_cerradas, pagos, pedidos_abandonados, menu_opcion, pregunta_abierta, propuesta_analisis, salidas, state, telefono_cliente
 from app.text import (
     tokenize as _tokenize, as_text_items as _as_text_items, money as _money, catalog_item_key as _catalog_item_key,
     strip_price_text as _strip_price_text, ACCENT_TRANSLATION as _ACCENT_TRANSLATION,
@@ -3932,6 +3932,13 @@ def process_turn(
             return _persist_turn(chat_id, user_message, _aclarar)
         fields = ai_response["captured_fields"]
 
+    # «Los mismos análisis» se copian de la orden anterior del pedido (ERR-214).
+    _mismos = {} if _directa else mismos_analisis.copiar(
+        fields, prev_captured, user_message, _missing_route_field(session, prev_captured))
+    if _mismos and not prev_captured.get("_order_registered"):
+        fields.update(_mismos)
+        ai_response["user_intent_signal"] = "provides_requested_data"
+
     # Respuesta a una PROPUESTA de análisis, señal-primero (ERR-198; regla del usuario,
     # 2026-11-09: el cliente acepta o rechaza con sus palabras, no con una frase fija).
     _resp_propuesta = _responder_a_la_propuesta(session, _propuesta_previa, fields, ai_response, user_message)
@@ -4348,6 +4355,7 @@ def process_turn(
     if (session.get("intent_current") == "route_scheduling"
             and _turn_prev_phase.get() not in TERMINAL_PHASES
             and (signal == "same_as_previous" or _is_same_as_previous(user_message))
+            and not _mismos  # ya se copiaron, junto con los demás datos del mensaje
             and not _wants_to_change_client(user_message)):
         if prev_captured.get("_prev_order_snapshot") or prev_captured.get("_client_memory"):
             same_resolution = _resolve_same_as_previous(prev_captured, user_message, history)
@@ -4616,7 +4624,7 @@ def process_turn(
             )
         dictado = coherencia.paciente_dictado(fields, prev_captured, user_message)
         seguimiento = _begin_followup_order(prev_captured, user_message)
-        seguimiento["captured_fields"].update(dictado)  # no se le vuelve a pedir lo que ya dijo
+        seguimiento["captured_fields"].update({**dictado, **_mismos})  # no se le vuelve a pedir lo que ya dijo
         return _persist_turn(chat_id, user_message, seguimiento)
 
     # Etapa 2b — la OFERTA señal-primero: el gate de estado se queda; la interpretación

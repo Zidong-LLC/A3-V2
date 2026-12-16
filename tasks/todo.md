@@ -2416,7 +2416,10 @@ Pedido: GPT-6 Luna, sin gastar en pruebas por ahora, mismo sistema pero ordenado
 - [x] 5. Corregir lo que se rompió (ERR-213) con tests permanentes
 - [x] 6. Textos nuevos de 027 y 028 aprobados por el usuario (16/12)
 - [x] 7. Desplegado el 16/12 (1924ba5) con todo lo pendiente: cargas, resultados, estados, facturas y chat
-- [ ] 8. Probar por WhatsApp con una charla real
+- [x] 8. El usuario probó por WhatsApp el 16/12 (pedido P-2026-035) y quedó conforme. Borrador 33051 en Alegra: IVA y
+      total exactos, primera comprobación real de la decisión 025
+- [x] 8b. ERR-214, salió al releer esa charla: «los mismos análisis» perdía el agregado. Corregido en local
+- [ ] 8c. Con OK: desplegar ERR-214 y limpiar la prueba (órdenes 047 y 048, borrador 33051, teléfono guardado)
 - [ ] 9. El push apagó `ALEGRA_EMISSION_ENABLED` (Render aplica `render.yaml`, que dice `false`): con OK, volver a
       encenderla y que `render.yaml` deje de pisarla
 - **Resultado (16/12):** suite 3507; con Luna, 22 de 23 charlas difíciles sin tropiezos en la última ronda. Gasto: US$4,30.

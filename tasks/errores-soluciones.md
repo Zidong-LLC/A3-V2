@@ -5629,3 +5629,17 @@ conversaciones" teniendolas todas delante.
 | «los resultados no están disponibles» | El prompt lo decía y dejó de ser cierto el 31/08 | Corregido en el prompt |
 
 - **Tests:** `tests/test_romper_el_chat.py` (41 de 62 fallan en la versión anterior).
+
+## ERR-214 — «Los mismos análisis» copiaba el perfil y perdía el análisis agregado
+
+- **Fecha:** 2026-12-16, en la prueba del usuario por WhatsApp · **Estado:** CORREGIDO en local, sin desplegar.
+- **Síntoma:** la primera orden llevaba el perfil 155 y Cortisol en Orina ($89.000). A la segunda, «quiero hacerle los
+  mismos análisis», el bot nombró los dos y registró solo el perfil: $45.000. Nadie lo notó hasta releer la charla.
+- **Causa raíz:** de la orden anterior solo se conservan dirección y médico; los análisis dependían de lo que el modelo
+  copiara en `exam_type`. Dos candados, además, borraban el agregado si la frase no era una de su lista.
+- **Solución:** `app/mismos_analisis.py` copia perfil, adicionales, agregados y quitados desde `_pedido_profiles`, que es lo
+  que se factura. Copia la orden del paciente que nombre, o la última. «…y un coprológico» se suma; «…menos el cortisol» no
+  se copia.
+- **Límite:** solo dentro del mismo pedido. Con el pedido ya cerrado se pregunta el análisis, como antes.
+- **Tests:** `tests/test_mismos_analisis.py` (27 de los 35 casos iniciales fallaban sin el arreglo). Con GPT-6 Luna, las tres formas de pedirlo
+  quedaron bien.

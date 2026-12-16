@@ -127,7 +127,13 @@ class Charla:
         total = sum(t["price"] for t in _por_codigo(campos.get("selected_tests"))) + int(
             campos.get("_selected_profile_price") or 0)
         return {"request_id": self.ordenes[-1]["id"], "order_number": numero,
-                "event_payload": {"profile": {"total_estimated": total}}}
+                # Mismas claves que `db._profile_event_payload`, que es lo que queda en el pedido.
+                "event_payload": {"profile": {
+                    "base_profile": {"code": campos.get("_selected_profile_code"), "name": campos.get("exam_type")},
+                    "added_tests": _por_codigo(campos.get("selected_tests")),
+                    "removed_tests": _por_codigo(campos.get("removed_tests")),
+                    "extra_profiles": list(campos.get("_extra_profiles") or []),
+                    "total_estimated": total}}}
 
     # ── El «modelo» ───────────────────────────────────────────────────────────────
 

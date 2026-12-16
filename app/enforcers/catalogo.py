@@ -2,7 +2,7 @@
 de perfil a medida y la puerta de identificación."""
 import re
 
-from app import catalog, state
+from app import catalog, mismos_analisis, state
 from app.text import tokenize as _tokenize, as_text_items as _as_text_items,     catalog_item_key as _catalog_item_key
 from app.flow import (
     base_route_response as _base_route_response, missing_route_field as _missing_route_field,
@@ -168,7 +168,7 @@ def _enforce_selected_tests_grounding(session: dict, ai_response: dict, prev_fie
             new_codes = [c for c in new_codes if c not in ghosts]
             if not new_codes:
                 return ai_response
-    if _is_same_as_previous(user_message):
+    if _is_same_as_previous(user_message) or mismos_analisis.los_pide(user_message):
         return ai_response
     menu_codes = {str(o.get("code")) for o in (prev.get("_test_menu_options") or []) if o.get("code")}
     if menu_codes and set(new_codes) <= menu_codes:

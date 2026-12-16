@@ -1,6 +1,7 @@
 """Enforcers de ANCLAJE (grounding): lo capturado debe estar anclado a lo dicho."""
 import re
 
+from app import mismos_analisis
 from app.text import (
     tokenize as _tokenize, catalog_item_key as _catalog_item_key,
     strip_price_text as _strip_price_text,
@@ -43,7 +44,7 @@ def enforce_exam_type_grounding(ai_response: dict, prev_fields: dict,
             or prev.get("_selected_profile_code")
             or prev.get("selected_tests") is not None
             or prev.get("_profile_customizing")
-            or _is_same_as_previous(user_message)):
+            or _is_same_as_previous(user_message) or mismos_analisis.los_pide(user_message)):
         return ai_response
     # OJO: acá había una excepción — un exam_type igual al del snapshot pasaba sin anclaje.
     # Es el ESPEJO de la excepción eliminada en el anclaje de selected_tests (ERR-114): si el

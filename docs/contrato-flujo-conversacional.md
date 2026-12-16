@@ -549,4 +549,5 @@ El cambio de SEDE (B-L) no se tocó. Toca B2/B12; implementado en
 - **Textos nuevos, ✅ APROBADOS por el usuario (16/12):** «Cada orden es para un solo paciente. Empecemos con Roku; al terminar cargamos la de
   Nala.»; «El código 9999 no está en el catálogo.»; «Perdona, creo que no te entendí bien.» antes de repetir la pregunta
   cuando contesta un número donde va un nombre.
-- **Estado:** probado con GPT-6 Luna; ⏳ POR CONFIRMAR por WhatsApp.
+- **Estado:** probado con GPT-6 Luna; ✅ el usuario lo probó por WhatsApp el 16/12 y quedó conforme.
+- **«Los mismos análisis» (ERR-214, en local):** copia todo lo de la orden anterior del pedido. Sin textos nuevos.
