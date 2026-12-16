@@ -1,6 +1,6 @@
 # 028 — Decirle al modelo qué se preguntó, y contestar más rápido
 
-**Fecha:** 2026-12-16 · **Estado:** en local, sin desplegar; textos por aprobar · **Origen:** pedido del usuario
+**Fecha:** 2026-12-16 · **Estado:** desplegado el 16/12 (1924ba5); textos aprobados · **Origen:** pedido del usuario
 («romperlo como lo rompen estos clientes», con hasta US$5 de GPT-6 Luna) · **Cierra:** ERR-213
 
 ## Problema

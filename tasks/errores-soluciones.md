@@ -5610,8 +5610,8 @@ conversaciones" teniendolas todas delante.
 
 ## ERR-213 — Con clientes difíciles, el chat sumaba análisis, perdía órdenes o se iba de la pregunta
 
-- **Fecha:** 2026-12-16, al probar con GPT-6 Luna · **Estado:** CORREGIDO en local, sin desplegar (decisión 028). Las de
-  dinero y las de órdenes perdidas están en el código desplegado.
+- **Fecha:** 2026-12-16, al probar con GPT-6 Luna · **Estado:** CORREGIDO y desplegado el 16/12 (decisión 028).
+  Las de dinero y las de órdenes perdidas estaban en la versión anterior de producción.
 
 | Síntoma | Causa | Solución |
 |---|---|---|

@@ -997,3 +997,9 @@ motorizado.
 - Regla: en cada prueba del chat contar las órdenes, los análisis y el total. Una charla puede sonar bien y cobrar mal.
 - Regla: antes de agregar una regla para una respuesta corta, ver si el modelo sabía qué se le había preguntado al cliente.
 - Regla: cada arreglo se vuelve a probar con charlas que no se usaron para hacerlo.
+
+## 2026-12-16 — Subir a GitHub también cambia Render, aunque el deploy automático esté apagado
+- Render aplica `render.yaml` cuando el push lo modifica: publica la versión y pisa toda variable que tenga `value:`.
+  Así se apagó `ALEGRA_EMISSION_ENABLED`, encendida a mano el 11/12 con OK del usuario.
+- Regla: antes de un push que toque `render.yaml`, comparar cada `value:` con lo que hay en Render, y aplicar las
+  migraciones antes del push. Lo que se cambia a mano en Render no puede tener `value:` en ese archivo.

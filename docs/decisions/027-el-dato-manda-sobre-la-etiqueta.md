@@ -1,6 +1,6 @@
 # 027 — El dato del cliente manda sobre la etiqueta del modelo, y de todo paso se puede salir
 
-**Fecha:** 2026-12-16 · **Estado:** en local, sin desplegar; textos nuevos por aprobar · **Origen:** pedido del
+**Fecha:** 2026-12-16 · **Estado:** desplegado el 16/12 (1924ba5); textos aprobados · **Origen:** pedido del
 usuario («no se van pisando», «que haya forma de cancelar», GPT-6 Luna) · **Cierra:** ERR-210, ERR-211 y ERR-212
 
 ## Problema

@@ -2399,10 +2399,10 @@ Pedido: GPT-6 Luna, sin gastar en pruebas por ahora, mismo sistema pero ordenado
 - [x] 3. Control «el dato manda sobre la etiqueta» (`app/coherencia.py`): de 110 desvíos en 272 a 0
 - [x] 4. Salidas: cancelar, menú y volver en cada paso (`app/salidas.py`): de 154 en 294 guardadas como dato a 0
 - [x] 5. Corregir desde el resumen (ERR-212) y no perder el dato que viene con una pregunta
-- [ ] 6. El usuario aprueba los textos nuevos (están en el contrato)
+- [x] 6. Textos nuevos aprobados por el usuario (16/12)
 - [x] 7. Probar con Luna (hasta US$5): hecho el 16/12, ver la sección de la decisión 028
 - [ ] 7b. Probar por WhatsApp
-- [ ] 8. Con OK: desplegar el chat, migración 045 y `OPENAI_MODEL` en Render
+- [x] 8. Desplegado el 16/12 (1924ba5): migraciones 044 y 045 y `OPENAI_MODEL=gpt-6-luna`
 - [ ] 9. Decidir: mensajes que llegan mientras el bot contesta (el 26/10 se decidió no tocarlo)
 - [ ] 10. Después: botones de WhatsApp
 - **Resultado (16/12):** suite 3415 y 300 charlas al azar, todo simulado. Sin modelo real.
@@ -2414,7 +2414,9 @@ Pedido: GPT-6 Luna, sin gastar en pruebas por ahora, mismo sistema pero ordenado
 - [x] 3. Medir Luna antes y después (examen de 166 respuestas, charlas con ruido, otra IA de cliente)
 - [x] 4. Espera corta si contesta con el número de una opción
 - [x] 5. Corregir lo que se rompió (ERR-213) con tests permanentes
-- [ ] 6. El usuario aprueba los textos nuevos de 027 y 028 (están en el contrato)
-- [ ] 7. Con OK: desplegar; en Render `OPENAI_MODEL`, `OPENAI_REASONING_EFFORT`, `OPENAI_SERVICE_TIER`,
-      `MESSAGE_DEBOUNCE_OPTION_SECONDS` y la migración 045; después, probar por WhatsApp
+- [x] 6. Textos nuevos de 027 y 028 aprobados por el usuario (16/12)
+- [x] 7. Desplegado el 16/12 (1924ba5) con todo lo pendiente: cargas, resultados, estados, facturas y chat
+- [ ] 8. Probar por WhatsApp con una charla real
+- [ ] 9. El push apagó `ALEGRA_EMISSION_ENABLED` (Render aplica `render.yaml`, que dice `false`): con OK, volver a
+      encenderla y que `render.yaml` deje de pisarla
 - **Resultado (16/12):** suite 3507; con Luna, 22 de 23 charlas difíciles sin tropiezos en la última ronda. Gasto: US$4,30.
