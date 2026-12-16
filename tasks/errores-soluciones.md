@@ -5643,3 +5643,26 @@ conversaciones" teniendolas todas delante.
 - **Límite:** solo dentro del mismo pedido. Con el pedido ya cerrado se pregunta el análisis, como antes.
 - **Tests:** `tests/test_mismos_analisis.py` (27 de los 35 casos iniciales fallaban sin el arreglo). Con GPT-6 Luna, las tres formas de pedirlo
   quedaron bien.
+
+## ERR-215 — [ABIERTO] Agregar, quitar o cambiar un análisis deja mal la orden y a veces el precio
+
+- **Fecha:** 2026-12-16, pruebas pesadas pedidas por el usuario · **Estado:** ABIERTO, diagnosticado; el arreglo toca el
+  flujo y espera su OK.
+- **Síntoma:** en 28 charlas con GPT-6 Luna (2 a 4 órdenes, varios análisis por orden), de 195 pedidos sobre análisis
+  quedaron bien 99. Cambiar uno por otro: 0 de 16. Quitar: 16 de 39. Agregar: 22 de 52. Lista inicial: 36 de 49.
+  1. Con el resumen en pantalla, «agrega 1101» deja SOLO el 1101 y borra los demás sueltos.
+  2. «Quita el coprológico» contesta «¿Qué dato quieres corregir?» y el «sí» siguiente registra la orden sin quitarlo.
+  3. «En vez de X pon Y» agrega Y y no quita X.
+  4. Quitar un agregado de un perfil puede restarlo del perfil: 155 ($45.000) − cortisol ($44.000) = $1.000.
+  5. «Prequirúrgico II, prequirúrgico IV y 1316», o en renglones: registra uno y no avisa de los que faltan.
+  6. «Los mismos menos el cortisol» repite «¿Qué análisis o perfil desean?» sin salida.
+  7. «Agrégale un coprológico a Greta», ya registrada: dice «Listo, registro 1701» y no lo registra.
+- **Causa raíz:** el modelo devuelve solo el CAMBIO (`selected_tests: ["1101"]`, `removed_tests: ["1319"]`) y
+  `_merge_existing_route_fields` (2026-05-29) lo toma como la lista COMPLETA. Lo demás lo resuelven listas de palabras
+  distintas en `ayudas.py`, `confirmacion.py` y `orden.py`. Y `_profile_event_payload` resta del perfil cualquier
+  `removed_tests`, lo traiga o no el perfil. No es del modelo ni de los cambios del 16/12: la versión anterior falla más
+  (199 de 508 contra 213 de 427 en las mismas 60 charlas simuladas).
+- **Alcance real:** 0 de las 34 órdenes guardadas con detalle tienen análisis quitados. Los agregados que se hayan perdido
+  no se ven en ese dato.
+- **Propuesta:** una sola pieza que aplique agregar, quitar y cambiar sobre la orden guardada, resolviendo los nombres con
+  `catalog.resolve_tests`, y que nunca reste del perfil lo que el perfil no trae.

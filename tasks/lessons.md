@@ -3,6 +3,10 @@
 > Actualizar después de cada corrección del usuario.
 > El objetivo es no repetir el mismo error.
 
+### L-2026-12-16 — «Pasaron todas» solo vale para lo que se probó
+**Problema:** se informó «22 de 23 charlas perfectas» y la primera prueba real falló. En ~4.630 mensajes ningún cliente simulado copió una orden, quitó ni cambió un análisis, y el juez no comparaba el total. La prueba pesada encontró ERR-215.
+**Regla:** al informar pruebas, decir qué pedidos NO se probaron. Toda prueba del chat compara códigos y pesos contra lo que el cliente quiso, mirando la orden guardada después de cada mensaje, con varias órdenes, varios análisis y cambios.
+
 ### L58 — Identificación de cliente también viene como "X es la clínica", no solo "clínica es X" (RESUELTO-026)
 **Problema:** `animal Pet es la clínica con la que trabajo` se guardó como `Con La Que Trabajo`; la BD sí tenía `Animal Pets` activo, pero el extractor asumía que el nombre siempre venía después de la palabra clínica/veterinaria.
 **Regla:** los extractores de cliente deben cubrir ambos órdenes naturales: `la clínica es X` y `X es la clínica...`. Si el nombre limpio (`Animal Pet`) matchea y la frase completa no, el bug es extracción, no Supabase.
