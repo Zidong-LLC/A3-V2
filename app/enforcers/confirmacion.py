@@ -306,6 +306,10 @@ def _confirmation_analysis_adjustment(session: dict, fields: dict, user_message:
                 fields)
             response["phase"] = CONFIRMATION_PHASE
             return response
+        # «espera un momento», «jajaja»: no pidió ningún análisis. Se cede para que el desvío repita
+        # la confirmación; antes preguntaba qué análisis agregar y el «sí» ya no registraba (ERR-213).
+        if not pending_action and signal in ("off_topic", "unclear") and not _wants_partial_analysis_change(user_message):
+            return None
         fields["_awaiting_additional_test"] = action
         ask = "¿Qué análisis quieres quitar?" if action == "remove" else "¿Qué análisis quieres agregar?"
         response = _base_route_response(f"Claro. {ask}", fields)

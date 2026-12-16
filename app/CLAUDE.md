@@ -13,7 +13,9 @@ Contiene la lógica del agente conversacional A3. El estado actual prioriza esta
 | `prompt.py` | System prompt de OpenAI (tono, intenciones y reglas) | grande; mantener sincronizado con guardrails |
 | `schema.py` | JSON schema amplio para structured output de OpenAI | ~95 líneas |
 | `rules.py` | Lógica de negocio pura sin I/O (corte, motorizado) | < 100 líneas |
-| `coherencia.py` | Antes de las reglas: el dato del cliente manda sobre la etiqueta del modelo (decisión 027) | < 200 líneas |
+| `coherencia.py` | Antes de las reglas: el dato del cliente manda sobre la etiqueta del modelo (decisión 027) | ~230 líneas |
+| `pregunta_abierta.py` | Le dice al modelo qué pregunta está contestando el cliente (decisión 028) | < 200 líneas |
+| `espera.py` | Cuánto esperar antes de contestar: menos si eligió una opción numerada | < 50 líneas |
 | `salidas.py` | Cancelar, menú y volver en cualquier paso | < 200 líneas |
 | `config.py` | Lee y valida variables de entorno | < 50 líneas |
 

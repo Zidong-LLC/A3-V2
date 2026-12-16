@@ -2400,8 +2400,21 @@ Pedido: GPT-6 Luna, sin gastar en pruebas por ahora, mismo sistema pero ordenado
 - [x] 4. Salidas: cancelar, menú y volver en cada paso (`app/salidas.py`): de 154 en 294 guardadas como dato a 0
 - [x] 5. Corregir desde el resumen (ERR-212) y no perder el dato que viene con una pregunta
 - [ ] 6. El usuario aprueba los textos nuevos (están en el contrato)
-- [ ] 7. Con OK: repetir las tres charlas de A3 con Luna (US$ 0,20 a 0,25) y probar por WhatsApp
+- [x] 7. Probar con Luna (hasta US$5): hecho el 16/12, ver la sección de la decisión 028
+- [ ] 7b. Probar por WhatsApp
 - [ ] 8. Con OK: desplegar el chat, migración 045 y `OPENAI_MODEL` en Render
 - [ ] 9. Decidir: mensajes que llegan mientras el bot contesta (el 26/10 se decidió no tocarlo)
 - [ ] 10. Después: botones de WhatsApp
 - **Resultado (16/12):** suite 3415 y 300 charlas al azar, todo simulado. Sin modelo real.
+
+## Chat: romperlo como lo rompen los clientes (2026-12-16, decisión 028)
+
+- [x] 1. Leer las conversaciones reales de Chatwoot (6, con 210 mensajes de clientes): largo, formas y tiempos
+- [x] 2. Decirle al modelo qué pregunta está abierta; el dato antes que la respuesta en el schema
+- [x] 3. Medir Luna antes y después (examen de 166 respuestas, charlas con ruido, otra IA de cliente)
+- [x] 4. Espera corta si contesta con el número de una opción
+- [x] 5. Corregir lo que se rompió (ERR-213) con tests permanentes
+- [ ] 6. El usuario aprueba los textos nuevos de 027 y 028 (están en el contrato)
+- [ ] 7. Con OK: desplegar; en Render `OPENAI_MODEL`, `OPENAI_REASONING_EFFORT`, `OPENAI_SERVICE_TIER`,
+      `MESSAGE_DEBOUNCE_OPTION_SECONDS` y la migración 045; después, probar por WhatsApp
+- **Resultado (16/12):** suite 3507; con Luna, 22 de 23 charlas difíciles sin tropiezos en la última ronda. Gasto: US$4,30.

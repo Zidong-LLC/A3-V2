@@ -40,7 +40,12 @@ _REQUEST_WORDS = frozenset({"necesito", "quiero", "quisiera", "dame", "deme", "h
 # el "con" de 'vamos CON el 152...' matcheaba la muestra 'Tubo Tapa Azul CON 3/4 de sangre'
 # y ofrecía el menú de Coagulación (prueba real 2026-07-16). Lo usan este módulo y
 # db.find_tests_by_area (fuente única del vocabulario estructural).
-STRUCTURAL_TOKENS = frozenset(_FILLER | _ANALYSIS_NOUNS | _REQUEST_WORDS)
+# Palabras de LOGÍSTICA: 92 filas de Mascolab traen como muestra «PCR — consultar tipo de muestra
+# con el laboratorio (entrega 5-8 días hábiles)», y «¿dónde queda el laboratorio?» o «¿en cuántos
+# días entregan?» abrían el menú de PCR (ERR-213).
+_LOGISTICA = frozenset({"laboratorio", "consultar", "tipo", "dias", "habiles", "entrega", "enviar", "envio",
+                        "comunicarse", "transporte", "junto", "muestra", "muestras", "tubo", "tubos"})
+STRUCTURAL_TOKENS = frozenset(_FILLER | _ANALYSIS_NOUNS | _REQUEST_WORDS | _LOGISTICA)
 
 # Descriptores GENÉRICOS del español: aparecen en nombres de tests ('Estudio de CÁLCULO',
 # 'Espermograma BÁSICO', 'PANEL Test', 'CUADRO Hemático', 'LECTURA Sedimento', 'Calcio
@@ -61,6 +66,10 @@ GENERIC_DESCRIPTORS = frozenset({
     "controles", "simple", "doble", "triple", "tiempo", "tiempos", "medio", "media",
     "directo", "directa", "indirecto", "indirecta", "rapido", "rapida", "fresco",
     "fresca", "especial", "comun",
+    # «viene en ayunas», «es macho», «un análisis adicional», «de rutina» agregaban 1316, 2317, 2108
+    # y 2501 (barrido de las 347 palabras del catálogo, ERR-213).
+    "ayunas", "ayuno", "macho", "hembra", "adicional", "adicionales", "rutina", "disposicion",
+    "libre", "plus", "post", "pre",
 })
 
 _SPLIT = re.compile(r"\s*(?:,|;|/|\+|\by\b|\be\b|\bmas\b|\bmás\b)\s*")
@@ -181,7 +190,9 @@ def _name_is_named_by(user_tokens: set[str], name_tokens: list[str],
     if not sig:
         return False
     matched = [t for t in sig if t in user_tokens]
-    if not matched or all(t in GENERIC_DESCRIPTORS for t in matched):
+    # Un número suelto tampoco nombra: elegir la opción «3» de un menú sumaba «Cortisol
+    # (3 muestras)», 16.000 que nadie pidió (ERR-213). Los códigos se resuelven antes.
+    if not matched or all(t in GENERIC_DESCRIPTORS or t.isdigit() for t in matched):
         return False
     if sig[0] in user_tokens:
         return True

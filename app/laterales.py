@@ -13,9 +13,11 @@ from app.flow import (
 )
 from app.detectors import _ANALYSIS_TOKENS
 from app.menus import _reply_asks_missing_field
-from app.messages import RESULTS_PENDING_MESSAGE
+from app.messages import EXTRA_ANALYSIS_OFFER, PAYMENT_METHOD_QUESTION, PEDIDO_CLOSING_PROMPT, RESULTS_PENDING_MESSAGE
 from app.rules import TERMINAL_PHASES
 
+
+CONFIRMA_RESUMEN = "¿Confirmas estos datos?"
 
 _TIME_QUESTION_TOKENS = frozenset({
     "cuanto", "cuánto", "cuando", "cuándo", "tiempo", "tardan", "tarda",
@@ -115,6 +117,31 @@ def _results_pending_response(fields: dict | None = None, pending_intents: list 
     }
 
 
+def _pregunta_sin_responder(session: dict, fields: dict, missing: str | None) -> str | None:
+    """La pregunta que el cliente dejó esperando al preguntar otra cosa, cuando no es un dato.
+
+    Sin esto, «¿a qué hora pasan?» en la oferta se saltaba a las observaciones, en la dirección
+    la volvía a pedir teniéndola, en el resumen contestaba y el «sí» siguiente no registraba, y
+    con la orden ya registrada preguntaba el médico solicitante."""
+    if fields.get("_pedido_awaiting_payment"):
+        return PAYMENT_METHOD_QUESTION
+    if fields.get("_pedido_offer_pending"):
+        return PEDIDO_CLOSING_PROMPT
+    if any(fields.get(k) for k in ("_order_registered", "_test_menu_options", "_profile_menu_options",
+                                   "_awaiting_additional_test", "_correction_pending", "_handoff_offer_pending")):
+        return None
+    if fields.get("_stable_confirm_pending"):
+        return "¿Confirmas o quieres cambiar alguno (dirección o médico)?"
+    if fields.get("_offering_extra_analysis"):
+        return EXTRA_ANALYSIS_OFFER
+    direccion = fields.get("pickup_address") or fields.get("_client_address")
+    if missing == "pickup_address" and fields.get("_address_confirmation_pending") and direccion:
+        return f"Tenemos como domicilio de retiro: {direccion}. ¿Es correcta?"
+    if not missing and session.get("phase_current") == "fase_4_confirmacion":
+        return CONFIRMA_RESUMEN
+    return None
+
+
 def _resume_route_after_lateral_turn(session: dict, ai_response: dict) -> dict:
     if ai_response.get("intent") != "route_scheduling" or ai_response.get("requires_handoff"):
         return ai_response
@@ -128,10 +155,17 @@ def _resume_route_after_lateral_turn(session: dict, ai_response: dict) -> dict:
 
     fields = ai_response.get("captured_fields") or {}
     missing = _missing_route_field(session, fields)
+    reply = (ai_response.get("reply") or "").strip()
+    abierta = _pregunta_sin_responder(session, fields, missing)
+    if abierta and abierta not in reply:
+        base = _strip_question_sentences(reply)
+        ai_response["reply"] = f"{base} {abierta}".strip() if base else abierta
+        if abierta == CONFIRMA_RESUMEN:
+            ai_response["phase"] = "fase_4_confirmacion"
+        return ai_response
     if not missing:
         return ai_response
 
-    reply = (ai_response.get("reply") or "").strip()
     if "?" in reply and _reply_asks_missing_field(reply, missing):
         return ai_response
 

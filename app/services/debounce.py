@@ -23,16 +23,22 @@ class MessageDebouncer:
         self.max_wait = float(max_wait_seconds)
         self._lock = threading.Lock()
         self._buffers: dict[str, dict] = {}  # key -> {texts, first_ts, generation, flush}
+        self._en_curso: set[str] = set()  # chats con un turno procesándose
 
-    def submit(self, key: str, text: str, flush) -> None:
+    def submit(self, key: str, text: str, flush, window: float | None = None) -> None:
         """Encola `text` para `key` (chat). `flush(combined_text)` se invoca UNA vez por
-        ráfaga, con todos los fragmentos unidos. Con window<=0 se invoca ya mismo."""
+        ráfaga, con todos los fragmentos unidos. Con window<=0 se invoca ya mismo.
+        `window` acorta la espera de ESTE mensaje, solo si abre la ráfaga y no hay un turno del
+        mismo chat a medio contestar: si lo hay, el mensaje puede ser para la pregunta anterior."""
         if self.window <= 0:
             flush(text)
             return
 
         with self._lock:
             buf = self._buffers.get(key)
+            espera = self.window
+            if window is not None and buf is None and key not in self._en_curso:
+                espera = min(window, self.window)
             if buf is None:
                 buf = {"texts": [], "first_ts": time.monotonic(), "generation": 0, "flush": flush}
                 self._buffers[key] = buf
@@ -46,13 +52,13 @@ class MessageDebouncer:
                 combined, flush_fn = self._drain(key)
             else:
                 combined = None
-                timer = threading.Timer(self.window, self._on_timer, args=(key, generation))
+                timer = threading.Timer(espera, self._on_timer, args=(key, generation))
                 timer.daemon = True
                 timer.start()
         if combined is not None:
             # En un hilo aparte, igual que el camino del timer: si corriera acá, la respuesta
             # HTTP al webhook esperaría el turno entero (10-30 s) y Chatwoot la daría por caída.
-            hilo = threading.Thread(target=self._safe_flush, args=(flush_fn, combined), daemon=True)
+            hilo = threading.Thread(target=self._safe_flush, args=(key, flush_fn, combined), daemon=True)
             hilo.start()
 
     def _on_timer(self, key: str, generation: int) -> None:
@@ -62,16 +68,19 @@ class MessageDebouncer:
             if buf is None or buf["generation"] != generation:
                 return
             combined, flush_fn = self._drain(key)
-        self._safe_flush(flush_fn, combined)
+        self._safe_flush(key, flush_fn, combined)
 
     def _drain(self, key: str):
         buf = self._buffers.pop(key)
+        self._en_curso.add(key)
         return "\n".join(buf["texts"]), buf["flush"]
 
-    @staticmethod
-    def _safe_flush(flush, combined: str) -> None:
+    def _safe_flush(self, key: str, flush, combined: str) -> None:
         try:
             flush(combined)
         except Exception:  # noqa: BLE001 — el buffer jamás debe tumbar el webhook
             import logging
             logging.getLogger(__name__).error("debounce: fallo procesando ráfaga", exc_info=True)
+        finally:
+            with self._lock:
+                self._en_curso.discard(key)

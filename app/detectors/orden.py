@@ -11,7 +11,7 @@ _CORRECTION_TOKENS = frozenset({
 })
 
 _CONFIRM_ORDER_TOKENS = frozenset({
-    "si", "sí", "confirmo", "confirmar", "confirmado", "correcto", "exacto",
+    "si", "sí", "confirmo", "confirmar", "confirmado", "confirmada", "correcto", "exacto",
     "dale", "ok", "okay", "listo", "perfecto", "bien", "registralo", "regístralo",
 })
 

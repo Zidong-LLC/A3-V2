@@ -989,3 +989,11 @@ motorizado.
   etiqueta del modelo) y validarlo una sola vez, antes que ellas, contra lo que el cliente escribió.
 - Regla: al sumar un paso a una charla, seguirla hasta el final. La falla de corregir desde el resumen (ERR-212) ya existía
   y solo apareció al continuar la charla después de «volver».
+
+## 2026-12-16 — Al chat se lo prueba con clientes difíciles y mirando la orden, no el texto
+- Pedido del usuario: nada de preguntas fáciles; romperlo como lo rompen los clientes y partir de sus conversaciones.
+- Las pruebas simuladas daban todo en verde. Con el modelo real y clientes que escriben todo junto aparecieron órdenes
+  perdidas y análisis cobrados de más que también están en el código desplegado.
+- Regla: en cada prueba del chat contar las órdenes, los análisis y el total. Una charla puede sonar bien y cobrar mal.
+- Regla: antes de agregar una regla para una respuesta corta, ver si el modelo sabía qué se le había preguntado al cliente.
+- Regla: cada arreglo se vuelve a probar con charlas que no se usaron para hacerlo.

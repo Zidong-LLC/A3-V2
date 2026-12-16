@@ -16,6 +16,9 @@ OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-6-luna")
 # Luna razona en «medium» si no se le dice nada, y razonando rechaza `temperature` (error 400).
 # Con «none» acepta la temperatura de siempre (decisión 027).
 OPENAI_REASONING_EFFORT = os.environ.get("OPENAI_REASONING_EFFORT", "none")
+# Modo rápido de OpenAI: cuesta el doble y baja el turno de ~4 s a ~2 s (medido 16/12, decisión
+# 028). «default» lo apaga. Solo se envía con Luna.
+OPENAI_SERVICE_TIER = os.environ.get("OPENAI_SERVICE_TIER", "priority")
 
 APP_TIMEZONE = ZoneInfo(os.environ.get("APP_TIMEZONE", "America/Bogota"))
 CUTOFF_HOUR, CUTOFF_MINUTE = map(int, os.environ.get("CUTOFF_TIME", "17:30").split(":"))
@@ -49,6 +52,8 @@ ALERT_TELEGRAM_BOT_TOKEN = os.environ.get("ALERT_TELEGRAM_BOT_TOKEN", "")
 # (respuesta inmediata mensaje a mensaje, modo de los tests). MAX_WAIT es el tope duro.
 MESSAGE_DEBOUNCE_SECONDS = float(os.environ.get("MESSAGE_DEBOUNCE_SECONDS", "5"))
 MESSAGE_DEBOUNCE_MAX_WAIT = float(os.environ.get("MESSAGE_DEBOUNCE_MAX_WAIT", "20"))
+# Espera cuando contestó con el número de una opción (app/espera.py). 0 = la espera de siempre.
+MESSAGE_DEBOUNCE_OPTION_SECONDS = float(os.environ.get("MESSAGE_DEBOUNCE_OPTION_SECONDS", "1.5"))
 # Horas que el bot se queda callado después de la última señal de un asesor (app/asesor.py) y
 # tras las cuales una derivación sin atender deja de silenciarlo (pruebas de A3 del 12/11).
 ASESOR_ACTIVO_HORAS = float(os.environ.get("ASESOR_ACTIVO_HORAS", "12"))

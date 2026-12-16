@@ -5607,3 +5607,25 @@ conversaciones" teniendolas todas delante.
   respuesta a «¿Cuál es la raza del paciente?». Con la señal «affirm», la orden se registraba sin mostrar el cambio.
 - **Solución:** si se estaba corrigiendo un dato y el cliente lo dio, se vuelve a mostrar el resumen.
 - **Tests:** `test_corregir_un_dato_desde_el_resumen_vuelve_a_mostrar_el_resumen`, con cuatro señales.
+
+## ERR-213 — Con clientes difíciles, el chat sumaba análisis, perdía órdenes o se iba de la pregunta
+
+- **Fecha:** 2026-12-16, al probar con GPT-6 Luna · **Estado:** CORREGIDO en local, sin desplegar (decisión 028). Las de
+  dinero y las de órdenes perdidas están en el código desplegado.
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| «3» en un menú sumaba «Cortisol (3 muestras)», $116.000; «7» en el resumen, un perfil de $93.000 | Un número suelto coincidía con un pedazo del nombre | Los números sueltos no nombran (`catalog.py`, `db._numero_suelto`) |
+| «viene en ayunas» sumaba «Glucosa (Ayunas)», $14.500 | La orden quedaba «en confirmación» sin la observación, y «ayunas» nombraba | Sin todos los datos no hay confirmación; palabras de todos los días no nombran |
+| «¿dónde queda el laboratorio?» abría el menú de PCR | 92 filas dicen «consultar con el laboratorio» en el nombre | Palabras de logística en `STRUCTURAL_TOKENS` |
+| «nala, labrador…, 1101, pago contraentrega» cerraba el pedido sin Nala | El pago o la etiqueta «despedida» cerraban sin mirar el resto | `solo_paga`, `trae_una_orden` y `paciente_dictado` |
+| «roku y nala» quedaba como un paciente con los análisis de los dos | Nada separaba los nombres | Una orden por paciente: empieza por el primero y avisa |
+| Una pregunta al costado saltaba de paso, o el «sí» siguiente no registraba | El desvío volvía al primer dato faltante, no a la pregunta abierta | `_pregunta_sin_responder` en `laterales.py` |
+| «1101 y 9999» registraba el 1101 y callaba el otro | Solo se avisaba si ninguno existía | Aviso en los dos caminos |
+| «No» → «angora» en el resumen preguntaba qué análisis agregar | La corrección se leía solo tras «¿Confirmas…?» | También después de preguntar qué cambia |
+| «5 A», «5 alos», «3 m» volvían a preguntar la edad | Se pedía la unidad escrita completa | Alcanza con que empiece igual |
+| «Agregar coprológico» leído como corrección no agregaba | La oferta cedía a toda corrección | No cede si pide agregar |
+| «7» quedaba como propietario | Ningún control | Un número no es un nombre: se repregunta |
+| «los resultados no están disponibles» | El prompt lo decía y dejó de ser cierto el 31/08 | Corregido en el prompt |
+
+- **Tests:** `tests/test_romper_el_chat.py` (41 de 62 fallan en la versión anterior).

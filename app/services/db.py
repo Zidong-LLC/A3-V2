@@ -692,11 +692,18 @@ def list_catalog_breeds() -> list[dict]:
     return result.data or []
 
 
+def _numero_suelto(lookup: str) -> bool:
+    """Un «7» no nombra nada del catálogo: los códigos tienen 3 cifras o más. Coincidía con un
+    pedazo de nombre («Infecciosas Felina VII») y sumaba a la orden un perfil de $93.000 que el
+    cliente no pidió (ERR-213)."""
+    return lookup.isdigit() and len(lookup) < 3
+
+
 def find_catalog_profile(value: str | None, species: str | None = None) -> dict | None:
     """Perfil por NOMBRE. Igual que por código, no filtra por especie (decisión 012):
     nombrar un perfil es pedirlo, no pedir una sugerencia."""
     lookup = _normalize_lookup_key(value)
-    if not lookup:
+    if not lookup or _numero_suelto(lookup):
         return None
 
     query = (
@@ -723,7 +730,7 @@ def find_catalog_profile(value: str | None, species: str | None = None) -> dict 
 def find_catalog_profiles(value: str | None, species: str | None = None, limit: int = 20) -> list[dict]:
     """Búsqueda de perfiles por nombre/categoría. Sin filtro de especie (decisión 012)."""
     lookup = _normalize_lookup_key(value)
-    if not lookup:
+    if not lookup or _numero_suelto(lookup):
         return []
 
     query = (
@@ -823,7 +830,7 @@ def get_tests_by_codes_or_names(items: list[str]) -> list[dict]:
     seen = set()
     for raw_item in items:
         lookup = _normalize_lookup_key(raw_item)
-        if not lookup:
+        if not lookup or _numero_suelto(lookup):
             continue
         for row in rows:
             code_key = _normalize_lookup_key(row.get("code"))

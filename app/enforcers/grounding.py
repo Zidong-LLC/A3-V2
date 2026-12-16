@@ -97,6 +97,11 @@ def enforce_age_unit_grounding(ai_response: dict, prev_fields: dict, user_messag
         tokens |= set(_tokenize(text))
     if tokens & _AGE_UNIT_TOKENS:
         return ai_response
+    # La escribió abreviada o con un error («5 A», «3 m», «5 alos»): al número le sigue algo que
+    # empieza como la unidad. «hembra, 2» y «2, macho» siguen sin unidad (A3, 29/10; ERR-213).
+    escrita = re.search(rf"\b{match.group(1)}\s*([a-zñ]+)", user_message or "", re.IGNORECASE)
+    if escrita and escrita.group(1)[0].lower() == match.group(2)[0].lower():
+        return ai_response
     if match.group(1) not in tokens:
         return ai_response  # el número no vino del cliente: no tocar
     fields["patient_age"] = match.group(1)

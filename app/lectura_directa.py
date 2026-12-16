@@ -124,6 +124,16 @@ def orden_vacia(prev: dict) -> bool:
         prev.get(k) for k in ("exam_type", "selected_tests", "_selected_profile_code"))
 
 
+def solo_paga(mensaje: str) -> str | None:
+    """La forma de pago si el mensaje es solo eso. «nala, labrador 3 años, 1101, pago contraentrega»
+    trae además una orden: cerrar el pedido ahí la perdía (ERR-213)."""
+    return None if trae_una_orden(mensaje) else _payment_method_from_text(mensaje)
+
+
+def trae_una_orden(mensaje: str) -> bool:
+    return len(tokenize(mensaje)) > 8 or bool(re.search(r"\d", mensaje))
+
+
 def sin_mas_ordenes(prev: dict, mensaje: str, senal: str | None) -> str | None:
     """Con la orden nueva vacía, ¿el cliente dice que no va otra? «cerrar» → al pago;
     «repreguntar» → un «no» pelado no dice cuál; None → sigue cargando la orden.
@@ -138,7 +148,7 @@ def sin_mas_ordenes(prev: dict, mensaje: str, senal: str | None) -> str | None:
         return None if pendiente else "repreguntar"
     no_van_mas = (tokens & {"no", "ninguna", "ninguno", "sin"} and tokens & {"mas", "otra", "otro", "ninguna", "ninguno"}
                   and tokens & _ORDENES)
-    if (no_van_mas or _says_thats_all(mensaje) or tokens & _CERRAR
-            or _payment_method_from_text(mensaje) or senal in ("farewell", "cancel")):
+    if (no_van_mas or _says_thats_all(mensaje) or (tokens & _CERRAR and not trae_una_orden(mensaje))
+            or solo_paga(mensaje) or senal in ("farewell", "cancel")):
         return "cerrar"
     return None

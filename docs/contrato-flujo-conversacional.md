@@ -539,3 +539,14 @@ El cambio de SEDE (B-L) no se tocó. Toca B2/B12; implementado en
   orden); «Listo, seguimos.» antes de repetir la pregunta; «Listo, volvemos al menú. La orden que estabas cargando no quedó
   registrada. ¿Con qué te ayudo?»; «Sin problema. Tenía «Felino» como especie. ¿Es canino, felino u otra especie?».
 - **Estado:** ⏳ POR CONFIRMAR con el modelo real y por WhatsApp.
+
+## Cambio 2026-12-16 — Pregunta abierta, espera corta y clientes difíciles (decisión 028)
+
+- **Pedido del usuario (16/12):** las tres mejoras aprobadas y probar el chat como lo rompen los clientes reales.
+- **Qué cambia en la charla:** si contesta con el número de una opción, el bot responde unos 6 segundos antes; una
+  pregunta al costado se contesta y se vuelve a lo pendiente, **también con la orden ya registrada** (antes pasaba a
+  un asesor); dos pacientes en un mensaje se cargan de a uno. El orden de los pasos no cambia.
+- **Textos nuevos, POR APROBAR:** «Cada orden es para un solo paciente. Empecemos con Roku; al terminar cargamos la de
+  Nala.»; «El código 9999 no está en el catálogo.»; «Perdona, creo que no te entendí bien.» antes de repetir la pregunta
+  cuando contesta un número donde va un nombre.
+- **Estado:** probado con GPT-6 Luna; ⏳ POR CONFIRMAR por WhatsApp.

@@ -30,6 +30,7 @@ from app.dashboard_maestros import dashboard_maestros
 from app.dashboard_ordenes import dashboard_ordenes
 from app.dashboard_cobro import dashboard_cobro
 from app.dashboard_sistema import dashboard_sistema
+from app.espera import espera_corta
 from app import access, asesor, estados, motorizado_chat, privacidad
 from app.pagos import pagos_bp
 from app.portal import portal_bp
@@ -179,7 +180,7 @@ def telegram_webhook():
     user_text = message["text"]
 
     _debouncer.submit(f"telegram:{chat_id}", user_text,
-                      lambda combined: _process_telegram(chat_id, combined))
+                      lambda combined: _process_telegram(chat_id, combined), espera_corta(chat_id, user_text))
     return jsonify({"ok": True})
 
 
@@ -261,7 +262,7 @@ def chatwoot_webhook():
                     conversation_id, canal, con_asesor, content[:80])
     _debouncer.submit(f"chatwoot:{conversation_id}", content,
                       lambda combined: _process_chatwoot(conversation_id, combined, canal, telefono, con_asesor,
-                                                         demorado))
+                                                         demorado), espera_corta(conversation_id, content))
     return jsonify({"ok": True})
 
 

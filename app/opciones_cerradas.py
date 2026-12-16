@@ -125,6 +125,18 @@ def pregunta_en(texto: str) -> str | None:
     return texto[inicio:].split("?")[0] + "?" if inicio >= 0 else None
 
 
+def _pregunta_de_siempre(reply: str, fields: dict) -> str:
+    """El modelo a veces pregunta la observación con sus palabras: salía sin las opciones
+    numeradas y el «1» siguiente no significaba nada. Se deja la pregunta fija."""
+    pendiente = not fields.get("observations") and fields.get("patient_name") and any(
+        fields.get(k) for k in ("exam_type", "selected_tests", "_selected_profile_code"))
+    inicio = reply.rfind("¿")
+    if not pendiente or inicio < 0 or "observaci" not in reply[inicio:] or OBSERVACION_PREGUNTA in reply:
+        return reply
+    fija = OBSERVACION_ABIERTA if reply[inicio:].startswith(("¿Qué", "¿Cuál")) else OBSERVACION_PREGUNTA
+    return f"{reply[:inicio].rstrip().removesuffix('Claro.').rstrip()} {fija}".strip() if not reply.endswith(OBSERVACION_ABIERTA) else reply
+
+
 def agregar(ai_response: dict) -> dict:
     """Anexa las opciones numeradas a la respuesta y guarda su significado para el turno
     siguiente. Con un menú de análisis/perfiles pendiente no hace nada: ahí los números ya
@@ -135,6 +147,7 @@ def agregar(ai_response: dict) -> dict:
         return ai_response
     if fields.get("_test_menu_options") or fields.get("_profile_menu_options"):
         return ai_response
+    reply = ai_response["reply"] = _pregunta_de_siempre(reply, fields)
     opciones = _opciones_de(reply)
     if not opciones:
         return ai_response

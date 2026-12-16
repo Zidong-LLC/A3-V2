@@ -2,7 +2,8 @@
 import re
 
 from app import catalog, state
-from app.text import as_text_items as _as_text_items, tokenize as _tokenize
+from app.orders import _category_profiles_menu_response
+from app.text import as_text_items as _as_text_items, strip_question_sentences, tokenize as _tokenize
 from app.flow import (
     base_route_response as _base_route_response,
     format_test_items as _format_test_items,
@@ -11,6 +12,7 @@ from app.detectors import _detect_which_field_is_being_asked, _is_profile_confir
 from app.menus import _format_profile_options_with_details, _format_profile_recommendation, _profile_customization_reply, _profile_detail_reply, _store_profile_menu_options, _store_selected_profile_fields
 from app.messages import PAYMENT_METHOD_QUESTION, EXTRA_ANALYSIS_OFFER
 from app.services import ai, db
+from app.enforcers.flujo import _corrected_stable_fields
 from app.rules import TERMINAL_PHASES, calculate_custom_profile_total
 
 
@@ -32,6 +34,12 @@ def _enforce_analysis_help_fallback(session: dict, ai_response: dict, prev_field
     fields = ai_response.get("captured_fields", {})
     if not (session.get("client_id") or fields.get("_client_found")):
         return ai_response
+    if (ai_response.get("user_intent_signal") == "off_topic" and "?" in user_message
+            and strip_question_sentences(ai_response.get("reply") or "")
+            and not db.list_catalog_profiles_matching_category(user_message, fields.get("species"))):
+        return ai_response  # preguntó otra cosa: se contesta y se vuelve a la pregunta (ERR-213)
+    if _corrected_stable_fields(fields, prev_fields):
+        return ai_response  # corrigió otro dato («el paciente se llama Max»), no pidió ayuda (ERR-213)
     species = fields.get("species")
     if not species:
         return ai_response
@@ -49,6 +57,10 @@ def _enforce_analysis_help_fallback(session: dict, ai_response: dict, prev_field
     if db.get_tests_by_codes_or_names(_named_analysis_terms(user_message)):
         return ai_response
 
+    # «¿cuánto vale el prequirúrgico?» nombra una categoría: van esos perfiles, no la lista general.
+    categoria = _category_profiles_menu_response(fields, user_message)
+    if categoria:
+        return categoria
     profiles = db.list_catalog_profiles_for_species(species, limit=6)
     if not profiles:
         return ai_response

@@ -90,10 +90,16 @@ def _enforce_first_missing_after_progress(session: dict, ai_response: dict, prev
         return ai_response
     if ai_response.get("intent") != "route_scheduling" or ai_response.get("requires_handoff"):
         return ai_response
+    fields = ai_response.get("captured_fields", {})
+    # Sin todos los datos NO hay resumen que confirmar, aunque el modelo diga que sí: la orden quedaba
+    # «en confirmación» sin observación y el «viene en ayunas» siguiente se leyó como un análisis a
+    # agregar (Glucosa (Ayunas), $14.500, ERR-213).
+    if (ai_response.get("phase") == CONFIRMATION_PHASE and _missing_route_field(session, fields)
+            and not fields.get("_awaiting_additional_test") and not fields.get("_correction_pending")):
+        ai_response["phase"] = "fase_2_recogida_datos"
     if ai_response.get("phase") in TERMINAL_PHASES or ai_response.get("phase") == CONFIRMATION_PHASE:
         return ai_response
 
-    fields = ai_response.get("captured_fields", {})
     if fields.get("_client_match_options") or fields.get("_client_not_found"):
         return ai_response
     # Oferta de agregar otro análisis activa (Parte B): no pisarla con la pregunta de pago.
@@ -109,7 +115,8 @@ def _enforce_first_missing_after_progress(session: dict, ai_response: dict, prev
     # pisarlo con la plantilla del dato faltante (ERR-048: "Perfecto, lo anoto. ¿qué
     # análisis o perfil desean?" tapaba el menú de perfiles por categoría).
     if (fields.get("_test_menu_options") or fields.get("_profile_menu_options")
-            or (fields.get("selected_tests") is not None and not fields.get("exam_type"))):
+            or (fields.get("selected_tests") is not None and not fields.get("exam_type")
+                and _missing_route_field(session, fields) == "exam_type")):
         return ai_response
     progressed = any(fields.get(f) and fields.get(f) != prev_fields.get(f) for f in _ROUTE_REQUIRED_FIELDS)
     if not progressed:

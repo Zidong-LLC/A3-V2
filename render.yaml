@@ -50,6 +50,9 @@ projects:
                 value: "8"
               - key: MESSAGE_DEBOUNCE_MAX_WAIT
                 value: "30"
+              # Si contesta con el número de una opción no hay ráfaga que esperar (decisión 028)
+              - key: MESSAGE_DEBOUNCE_OPTION_SECONDS
+                value: "1.5"
               # Autorización de datos en WhatsApp (propuesta del 28/09). Con números en
               # ONLY_NUMBERS (separados por coma) solo se les pregunta a ellos: modo prueba.
               - key: WHATSAPP_PRIVACY_ENABLED

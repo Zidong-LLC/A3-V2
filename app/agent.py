@@ -5,7 +5,7 @@ import contextvars
 from typing import Callable
 from datetime import datetime, timezone
 
-from app import billing, catalog, coherencia, emision_automatica, lectura_directa, opciones_cerradas, pagos, pedidos_abandonados, menu_opcion, propuesta_analisis, salidas, state, telefono_cliente
+from app import billing, catalog, coherencia, emision_automatica, lectura_directa, opciones_cerradas, pagos, pedidos_abandonados, menu_opcion, pregunta_abierta, propuesta_analisis, salidas, state, telefono_cliente
 from app.text import (
     tokenize as _tokenize, as_text_items as _as_text_items, money as _money, catalog_item_key as _catalog_item_key,
     strip_price_text as _strip_price_text, ACCENT_TRANSLATION as _ACCENT_TRANSLATION,
@@ -15,6 +15,7 @@ from app.laterales import (
     _operational_side_question_answer as _operational_side_question_answer,
     _has_active_route_context as _has_active_route_context,
     _results_pending_response as _results_pending_response,
+    _pregunta_sin_responder as _pregunta_sin_responder,
     _resume_route_after_lateral_turn as _resume_route_after_lateral_turn,
     _is_service_question as _is_service_question,
 )
@@ -996,7 +997,10 @@ def _active_route_smalltalk_response(session: dict, fields: dict) -> dict | None
     missing = _missing_route_field(session, fields)
     if not missing:
         return None
-    if missing == "pickup_address" and fields.get("_address_confirmation_pending"):
+    abierta = _pregunta_sin_responder(session, fields, None)
+    if abierta:
+        question = abierta  # la oferta, el pago o la reoferta que quedó esperando (ERR-213)
+    elif missing == "pickup_address" and fields.get("_address_confirmation_pending"):
         question = "¿Me confirmas si esa dirección de retiro está correcta?"
     else:
         question = _missing_route_field_question(missing)
@@ -2771,8 +2775,14 @@ def _enforce_open_pedido_close(session: dict, ai_response: dict, prev_fields: di
             and not prev_fields.get("_order_registered")
             and prev_fields.get("patient_name")
             and (prev_fields.get("exam_type") or prev_fields.get("selected_tests")
-                 or prev_fields.get("_selected_profile_code"))
+                 or prev_fields.get("_selected_profile_code")
+                 # Dictó el resto de la orden y el pago juntos: tampoco cierra (ERR-213).
+                 or not lectura_directa.solo_paga(user_message))
         )
+        # La orden nueva vino ENTERA en este mensaje, con el pago al final: «nala, ana gomez, labrador…
+        # 1101, pago contraentrega» cerraba el pedido sin Nala (ERR-213).
+        _orden_a_medio_camino = _orden_a_medio_camino or bool(
+            not esperando_pago and coherencia.paciente_dictado(fields, prev_fields, user_message))
         if not _orden_a_medio_camino:
             merged = _merge_sin_borrar(prev_fields, fields)
             merged.pop("_pedido_offer_pending", None)
@@ -2791,7 +2801,9 @@ def _enforce_open_pedido_close(session: dict, ai_response: dict, prev_fields: di
     if esperando_pago:
         # Una pregunta lateral ("¿cuánto es el total?", "¿a qué hora pasan?") se responde
         # ANTES de re-preguntar — repreguntar no es ignorar.
-        lateral = _operational_side_question_answer(user_message)
+        lateral = _operational_side_question_answer(user_message) or (
+            _strip_question_sentences(ai_response.get("reply") or "")
+            if "?" in user_message and signal == "off_topic" else "")
         return {
             **ai_response,
             _TURN_RESOLVED: True,
@@ -3324,6 +3336,9 @@ def _salir_de_la_orden_vacia(session: dict, ai_response: dict, prev: dict, user_
     recien_descartada = "no queda registrada" in _last_bot_message(history)
     if not hay_ordenes and not recien_descartada:
         return None
+    if lectura_directa.trae_una_orden(user_message) and coherencia.paciente_dictado(
+            ai_response.get("captured_fields") or {}, prev, user_message):
+        return None  # dictó la orden entera con el pago: no está vacía aunque se lea «despedida» (ERR-213)
     que_hace = lectura_directa.sin_mas_ordenes(prev, user_message, ai_response.get("user_intent_signal"))
     if not que_hace:
         return None
@@ -3613,7 +3628,7 @@ def process_turn(
     # cierre. El pago dicho con la orden cerrada no tiene otra lectura posible.
     _campos_pedido = session.get("captured_fields") or {}
     if (_pedido_abierto and _campos_pedido.get("_order_registered")
-            and _payment_method_from_text(user_message)):
+            and lectura_directa.solo_paga(user_message)):
         # El mensaje lo guarda `_persist_turn`; guardarlo también acá lo duplicaba (ERR-187).
         _cierre = _close_pedido_turn(session, dict(_campos_pedido),
                                      _payment_method_from_text(user_message))
@@ -3866,6 +3881,7 @@ def process_turn(
                 f"Para cualquier otro campo que no tengas recordado, pídelo normal, sin reofrecer otro dato."
             )
 
+    session["_pregunta_abierta"] = pregunta_abierta.describir(session, prev_captured, history)
     # Una opción elegida de la lista no se interpreta: ya se sabe qué dice (ERR-207/209).
     _directa = (_repregunta or (_opcion and lectura_directa.respuesta_de_opcion(
         session, prev_captured, user_message, _opcion))
@@ -4381,6 +4397,18 @@ def process_turn(
         and signal in ("off_topic", "unclear")
         and not _explicitly_wants_another_order(user_message)
     ):
+        # «espera un momento» o «jajaja» con el pedido abierto no es una consulta: se repregunta
+        # UNA vez antes de derivar, y el cliente no pierde su pedido (ERR-213).
+        pregunto = "?" in user_message and bool(_tokenize(user_message))
+        contestada = _strip_question_sentences(ai_response.get("reply") or "") if pregunto else ""
+        if (_pedido_abierto and prev_captured.get("_pedido_offer_pending") and not ai_response.get("requires_handoff")
+                and (contestada or (not pregunto and not prev_captured.get("_pedido_offer_reasked")))):
+            # Una pregunta («¿dónde queda el laboratorio?») se contesta y se vuelve al pedido: derivarla
+            # dejaba al cliente sin poder cerrarlo. Con el pedido ya cerrado se deriva, como siempre.
+            resp_espera = (_base_route_response(f"{contestada} {PEDIDO_CLOSING_PROMPT}", dict(prev_captured)) if contestada
+                           else _base_route_response(PEDIDO_OFFER_REASK, {**prev_captured, "_pedido_offer_reasked": True}))
+            resp_espera[_SKIP_REQUEST_CREATION] = True
+            return _persist_turn(chat_id, user_message, resp_espera)
         ai_response = _unknown_handoff_response(fields)
         ai_response = _finalize_request(
             chat_id, session, ai_response, started_from_escalation, session.get("phase_current", ""),
@@ -4474,7 +4502,8 @@ def process_turn(
                 # apuntando al análisis ("quiero agregarle un análisis de orina al
                 # perfil"): eso es un AJUSTE del paquete y lo decide el CATÁLOGO en
                 # _confirmation_analysis_adjustment (L66) — este handler cede el turno.
-                and not (_corr_field_hint == "exam_type"
+                and not ((_corr_field_hint == "exam_type" or (
+                            _corr_field_hint is None and set(_tokenize(user_message)) & _ADD_ANALYSIS_TOKENS))
                          and not _is_correction_request(user_message)
                          and not _wants_to_change_analysis(user_message))):
             field = _corr_field_hint
@@ -4568,7 +4597,11 @@ def process_turn(
     # _begin_followup_order (nueva orden conservando cliente y datos estables).
     if (
         (signal == "another_order" or _explicitly_wants_another_order(user_message)
-         or _wants_another_service_order(user_message))
+         or _wants_another_service_order(user_message)
+         # Con la orden ya registrada, dictar otro paciente ES pedir otra orden: sin esto los datos
+         # caían sobre la orden cerrada y la nueva no se registraba nunca (ERR-213).
+         or (signal == "provides_requested_data" and prev_captured.get("_order_registered")
+             and coherencia.paciente_dictado(fields, prev_captured, user_message)))
         and ai_response.get("intent") == "route_scheduling"
         and not ai_response.get("requires_handoff")
         and (prev_captured.get("_order_registered") or just_closed_order)
@@ -4581,7 +4614,10 @@ def process_turn(
                 chat_id, user_message,
                 _restart_identification_for_new_client(chat_id, session, prev_captured),
             )
-        return _persist_turn(chat_id, user_message, _begin_followup_order(prev_captured, user_message))
+        dictado = coherencia.paciente_dictado(fields, prev_captured, user_message)
+        seguimiento = _begin_followup_order(prev_captured, user_message)
+        seguimiento["captured_fields"].update(dictado)  # no se le vuelve a pedir lo que ya dijo
+        return _persist_turn(chat_id, user_message, seguimiento)
 
     # Etapa 2b — la OFERTA señal-primero: el gate de estado se queda; la interpretación
     # de la respuesta ahora recibe la SEÑAL del modelo (cerrar/ceder/pedir con cualquier
@@ -4867,6 +4903,10 @@ def process_turn(
             progressed = True
         registered_address = prev_captured.get("pickup_address") or prev_captured.get("_client_address")
         if progressed and (fields.get("pickup_address") or prev_captured.get("pickup_address")):
+            fields["_address_confirmation_pending"] = False
+            fields["_address_confirmed"] = True
+        elif _user_gave_replacement_address(fields, prev_captured, user_message):
+            # «No, es Calle 100»: dice que no Y da la nueva. Antes se borraba y se la volvía a pedir.
             fields["_address_confirmation_pending"] = False
             fields["_address_confirmed"] = True
         elif _rejects_address_now(ai_response, user_message):
@@ -5207,7 +5247,7 @@ def process_turn(
     fields = ai_response.get("captured_fields", fields)
     ai_response = _enforce_custom_profile_close(session, ai_response, prev_captured, user_message)
     fields = ai_response.get("captured_fields", fields)
-    ai_response = _enforce_extra_analysis_offer(session, ai_response, prev_captured)
+    ai_response = _enforce_extra_analysis_offer(session, ai_response, prev_captured, user_message)
     fields = ai_response.get("captured_fields", fields)
     # Va ANTES del paso de pago: con un pedido abierto, la forma de pago cierra el PEDIDO
     # entero, no la orden suelta (decisión 011).

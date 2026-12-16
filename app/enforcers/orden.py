@@ -180,7 +180,11 @@ def _handle_extra_analysis_answer(session: dict, fields: dict, user_message: str
     if (signal == "correction" and not _profile_codes_from_text(user_message)
             # (repro 2026-08-24) "No ese sácalo" llega como `correction`: la REMOCIÓN
             # es de ESTE carril (anafórica o por código) — no se cede.
-            and not (set(_tokenize(user_message)) & _REMOVE_TOKENS)):
+            and not (set(_tokenize(user_message)) & _REMOVE_TOKENS)
+            # «Agregar coprológico» también llega como `correction` (A3, 17/11): es lo que esta
+            # oferta preguntó. Si cede, nadie lo agrega y el bot vuelve a preguntar (ERR-213).
+            and not (set(_tokenize(user_message)) & _ADD_ANALYSIS_TOKENS
+                     and _detect_correction_field(user_message) in (None, "exam_type"))):
         return None
     # 0) CORRECCIÓN de un dato estable de la orden ('quiero cambiar la raza es un tobiano'):
     # no es un asunto de este carril — ceder el turno COMPLETO al modelo, que captura el
@@ -453,7 +457,9 @@ def _handle_extra_analysis_answer(session: dict, fields: dict, user_message: str
     # 6a) Mensaje largo que no encaja en NADA de la oferta: trae otra intención (cambiar el
     # cliente, corregir un dato…) — que lo lea el MODELO y actúen las señales (3.3), en vez
     # de tragarlo con la re-pregunta de la oferta.
-    if len(_tokenize(user_message)) > 8:
+    # Ídem una pregunta de otra cosa («¿dónde queda el laboratorio?»): la contesta el modelo y el
+    # desvío repite la oferta; antes se tragaba la pregunta sin contestarla (ERR-213).
+    if len(_tokenize(user_message)) > 8 or (signal == "off_topic" and "?" in user_message):
         return None
 
     # 6) No se entendió: aclarar sin perder el estado ni cerrar a ciegas. Pregunta CERRADA y
@@ -462,7 +468,14 @@ def _handle_extra_analysis_answer(session: dict, fields: dict, user_message: str
 
 
 
-def _enforce_extra_analysis_offer(session: dict, ai_response: dict, prev_fields: dict) -> dict:
+def _aviso_desconocidos(fields: dict, user_message: str) -> str:
+    """«1101 y 9999»: se registraba el 1101 y el otro moría en silencio (ERR-140/213)."""
+    desconocidos = _unknown_catalog_codes(fields, user_message)
+    return f" El código {' y el '.join(desconocidos)} no está en el catálogo." if desconocidos else ""
+
+
+def _enforce_extra_analysis_offer(session: dict, ai_response: dict, prev_fields: dict,
+                                  user_message: str = "") -> dict:
     """Vía del modelo: cuando el AI captura el análisis directamente (texto libre) y solo
     falta el pago, ofrecer una vez agregar otro/personalizar antes de seguir, igual que las
     vías de selección por menú. La respuesta a la oferta la maneja `_handle_extra_analysis_answer`."""
@@ -522,6 +535,15 @@ def _enforce_extra_analysis_offer(session: dict, ai_response: dict, prev_fields:
     )
     if otro_dato_nuevo:
         return ai_response
+    if (re.fullmatch(r"[\d\s,.y-]+", str(fields.get("exam_type") or ""))
+            and not fields.get("_selected_profile_code") and not _as_text_items(fields.get("selected_tests"))):
+        # Solo dio códigos y ninguno quedó elegido: un código que no existe no se registra.
+        desconocidos = _unknown_catalog_codes(fields, str(fields["exam_type"]))
+        if desconocidos:
+            fields["exam_type"] = None
+            return _base_route_response(
+                "El código " + " y el ".join(desconocidos) + " no está en el catálogo. "
+                "¿Me confirmas el código, o me dices el nombre del análisis y te lo busco?", fields)
     exam = fields.get("_selected_profile_name") or fields.get("exam_type")
     intro = f"Listo, queda {exam}." if exam else "Listo, lo anoto."
     # Códigos nuevos capturados este turno sin perfil base: mostrar QUÉ quedó registrado y
@@ -538,6 +560,7 @@ def _enforce_extra_analysis_offer(session: dict, ai_response: dict, prev_fields:
                          f"{_estimated_total_text(totals)}")
         except Exception:  # informativo: si el catálogo no responde, queda el intro simple
             pass
+    intro += _aviso_desconocidos(fields, user_message)
     return _analysis_settled_response(session, fields, intro)
 
 
@@ -604,6 +627,7 @@ def _enforce_multiple_tests_capture(session: dict, ai_response: dict, prev_field
         f"Listo, registro estos {len(rows)} análisis: {_format_test_items(rows)}. "
         f"{_estimated_total_text(totals)}"
     )
+    intro += _aviso_desconocidos(fields, user_message)
     # Pedido MIXTO en la PRIMERA captura (ERR-067d, chat real 'sodio potasio y orina'): los
     # de opción única (sodio, potasio) se absorben acá; los términos con OPCIONES de la misma
     # frase (orina, un prequirúrgico…) NO se pierden — se encolan en orden de pedido y

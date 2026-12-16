@@ -4,28 +4,8 @@ RESPONSE_SCHEMA = {
     "schema": {
         "type": "object",
         "properties": {
-            "reply": {"type": "string"},
-            "intent": {
-                "type": "string",
-                "enum": ["route_scheduling", "results", "accounting", "new_client", "unknown"],
-            },
-            "phase": {
-                "type": "string",
-                "enum": [
-                    "fase_0_bienvenida",
-                    "fase_1_clasificacion",
-                    "fase_2_recogida_datos",
-                    "fase_3_validacion",
-                    "fase_4_confirmacion",
-                    "fase_5_ejecucion",
-                    "fase_6_cierre",
-                    "fase_7_escalado",
-                ],
-            },
-            "service_area": {
-                "type": "string",
-                "enum": ["route_scheduling", "accounting", "results", "new_client", "unknown"],
-            },
+            # El modelo escribe en este orden: primero QUÉ dijo el cliente, después la etiqueta y
+            # recién al final la respuesta, para que no acomode la lectura a lo que ya contestó.
             "captured_fields": {
                 "type": "object",
                 "properties": {
@@ -111,6 +91,28 @@ RESPONSE_SCHEMA = {
             "resume_prompt":   {"type": "string"},
             "confidence":      {"type": "number"},
             "pending_intents": {"type": "array", "items": {"type": "string"}},
+            "intent": {
+                "type": "string",
+                "enum": ["route_scheduling", "results", "accounting", "new_client", "unknown"],
+            },
+            "phase": {
+                "type": "string",
+                "enum": [
+                    "fase_0_bienvenida",
+                    "fase_1_clasificacion",
+                    "fase_2_recogida_datos",
+                    "fase_3_validacion",
+                    "fase_4_confirmacion",
+                    "fase_5_ejecucion",
+                    "fase_6_cierre",
+                    "fase_7_escalado",
+                ],
+            },
+            "service_area": {
+                "type": "string",
+                "enum": ["route_scheduling", "accounting", "results", "new_client", "unknown"],
+            },
+            "reply": {"type": "string"},
         },
         "required": [
             "reply", "intent", "phase", "service_area", "captured_fields",
