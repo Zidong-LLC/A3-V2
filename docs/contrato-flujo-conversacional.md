@@ -528,3 +528,14 @@ abierto, cambiar de veterinaria se BLOQUEA con un mensaje claro («cerramos prim
 pedido…») y nada se descarta. Sin nada cargado, el cambio re-identifica como siempre.
 El cambio de SEDE (B-L) no se tocó. Toca B2/B12; implementado en
 `_restart_identification_for_new_client` con 3 tests nuevos y 6 actualizados.
+
+
+## Cambio 2026-12-16 — Coherencia del turno y salidas en cualquier paso (decisión 027)
+
+- **Pedido del usuario (16/12):** que las reglas no se pisen, que la IA no entienda cosas raras y que se pueda cancelar.
+- **Qué cambia:** el dato que el cliente da manda sobre la etiqueta del modelo; «cancelar», «menú» y «volver» funcionan en
+  todos los pasos de B2 a B14. El orden de los pasos, las preguntas y las reglas de antes no cambian.
+- **Textos nuevos, POR APROBAR:** «¿Quieres cancelar esta orden?» (1. Sí, cancelar esta orden / 2. No, seguir con la
+  orden); «Listo, seguimos.» antes de repetir la pregunta; «Listo, volvemos al menú. La orden que estabas cargando no quedó
+  registrada. ¿Con qué te ayudo?»; «Sin problema. Tenía «Felino» como especie. ¿Es canino, felino u otra especie?».
+- **Estado:** ⏳ POR CONFIRMAR con el modelo real y por WhatsApp.

@@ -981,3 +981,11 @@ motorizado.
   otros cuatro temas y seguí derecho con el chat, sin avisarle que lo demás estaba listo.
 - Regla: cuando el usuario separa un tema «para después», al terminar lo anterior PARAR, mostrar qué quedó resuelto y
   qué falta, y esperar que él abra el tema siguiente. Vale más si ese tema toca el flujo conversacional.
+
+## 2026-12-16 — Las reglas se pisan porque le creen a la etiqueta, no porque sobren
+- Pedido del usuario: ordenar las reglas sin tirarlas («todas esas reglas las hicimos por algo») y leer todo el
+  historial antes de tocar, para no repetir los bucles.
+- Regla: ante reglas que se pisan, no moverlas ni sumar palabras. Buscar el dato del que dependen todas (acá, la
+  etiqueta del modelo) y validarlo una sola vez, antes que ellas, contra lo que el cliente escribió.
+- Regla: al sumar un paso a una charla, seguirla hasta el final. La falla de corregir desde el resumen (ERR-212) ya existía
+  y solo apareció al continuar la charla después de «volver».

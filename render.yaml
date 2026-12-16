@@ -42,7 +42,7 @@ projects:
               - key: CUTOFF_TIME
                 value: "17:30"
               - key: OPENAI_MODEL
-                value: gpt-5.4-mini
+                value: gpt-6-luna
               # Espera tras el último mensaje antes de contestar (el cliente que escribe en
               # varias líneas seguidas recibe UNA respuesta). Subido de 5/20 a 8/30 el 29/10
               # a pedido del usuario tras la primera prueba por WhatsApp.

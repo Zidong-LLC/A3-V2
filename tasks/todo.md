@@ -2389,3 +2389,19 @@ vayamos a usar»)
 - [ ] E7. Con OK: probar con el modelo real y por WhatsApp
 - [ ] E8. Textos por aprobar: volver/cancelar, link al portal, agregar un análisis a una orden registrada
 - **Resultado E (15/12):** las pruebas nuevas fallan con el código anterior. 300 charlas al azar terminan bien
+
+## Chat: que las reglas no se pisen y siempre haya salida (2026-12-16, decisión 027)
+
+Pedido: GPT-6 Luna, sin gastar en pruebas por ahora, mismo sistema pero ordenado, y leer todo el historial antes de tocar.
+
+- [x] 1. Leer contrato, lecciones, bitácora (ERR-001 a ERR-209), decisiones y el turno completo
+- [x] 2. Luna con `reasoning_effort="none"` (código, `render.yaml`, `.env.example`)
+- [x] 3. Control «el dato manda sobre la etiqueta» (`app/coherencia.py`): de 110 desvíos en 272 a 0
+- [x] 4. Salidas: cancelar, menú y volver en cada paso (`app/salidas.py`): de 154 en 294 guardadas como dato a 0
+- [x] 5. Corregir desde el resumen (ERR-212) y no perder el dato que viene con una pregunta
+- [ ] 6. El usuario aprueba los textos nuevos (están en el contrato)
+- [ ] 7. Con OK: repetir las tres charlas de A3 con Luna (US$ 0,20 a 0,25) y probar por WhatsApp
+- [ ] 8. Con OK: desplegar el chat, migración 045 y `OPENAI_MODEL` en Render
+- [ ] 9. Decidir: mensajes que llegan mientras el bot contesta (el 26/10 se decidió no tocarlo)
+- [ ] 10. Después: botones de WhatsApp
+- **Resultado (16/12):** suite 3415 y 300 charlas al azar, todo simulado. Sin modelo real.

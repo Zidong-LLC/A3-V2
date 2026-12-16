@@ -5579,3 +5579,31 @@ conversaciones" teniendolas todas delante.
   código anterior y pasan con el nuevo; 300 charlas al azar terminan con el pedido cerrado, sin órdenes repetidas.
 - **Texto nuevo:** «Claro. ¿Qué observación quieres dejar?» (al elegir «Dejar una observación»). Lo demás ya existía.
 - **Fuera de alcance, espera OK:** volver atrás, agregar un análisis a una orden ya registrada, link al portal.
+
+---
+
+## ERR-210 — La etiqueta del modelo pisaba el dato que el cliente acababa de dar
+
+- **Fecha:** 2026-12-16, con el simulador · **Estado:** CORREGIDO en local, sin desplegar; falta el modelo real.
+- **Síntoma:** el cliente contestaba bien y, si el modelo le ponía otra etiqueta, la orden se descartaba, se
+  registraba, saltaba a resultados o pasaba a un asesor. 110 de 272 combinaciones.
+- **Causa raíz:** datos y etiqueta podían contradecirse, y cada regla le creía a la etiqueta.
+- **Solución:** `app/coherencia.py`, un control antes de las reglas; ninguna regla se movió ni se borró (decisión 027).
+  De paso, un dato que viene con una pregunta («Persa, ¿a qué hora pasan?») ya no se pierde.
+- **Tests:** `tests/test_coherencia_y_salidas.py`. Quedan 0 de 272.
+
+## ERR-211 — «Cancelar», «menú» y «volver» se guardaban como el médico, el paciente o la raza
+
+- **Fecha:** 2026-12-16, con el simulador · **Estado:** CORREGIDO en local, sin desplegar; textos por aprobar.
+- **Síntoma:** 154 de 294 combinaciones de frase, paso y lectura guardaban la frase como dato. Al pedir el NIT, «cancelar»
+  se buscaba como una veterinaria.
+- **Solución:** `app/salidas.py`: se leen antes que el modelo y solo si el mensaje no dice nada más.
+- **Tests:** los mismos. Quedan 0 de 294.
+
+## ERR-212 — Corregir un dato desde el resumen contestaba «¿Qué análisis quieres agregar?»
+
+- **Fecha:** 2026-12-16, al probar las salidas; ya estaba en la versión anterior · **Estado:** CORREGIDO en local.
+- **Causa raíz:** en la confirmación, todo mensaje que no nombra un campo se leía como pedido de análisis, también la
+  respuesta a «¿Cuál es la raza del paciente?». Con la señal «affirm», la orden se registraba sin mostrar el cambio.
+- **Solución:** si se estaba corrigiendo un dato y el cliente lo dio, se vuelve a mostrar el resumen.
+- **Tests:** `test_corregir_un_dato_desde_el_resumen_vuelve_a_mostrar_el_resumen`, con cuatro señales.

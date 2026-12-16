@@ -145,6 +145,7 @@ def _cliente_simulado(persona_desc, transcript, objetivo_con_datos):
     # ruido del simulador. 0.6 conserva el estilo sucio con adherencia al plan.
     resp = _oai.chat.completions.create(
         model=OPENAI_MODEL, messages=messages, temperature=0.6, max_completion_tokens=120,
+        reasoning_effort="none",  # sin esto Luna rechaza `temperature` (decisión 027)
     )
     return resp.choices[0].message.content.strip()
 
@@ -155,7 +156,7 @@ def _juez(transcript):
         model=OPENAI_MODEL,
         messages=[{"role": "system", "content": JUEZ_SYSTEM},
                   {"role": "user", "content": convo}],
-        response_format={"type": "json_object"}, temperature=0.2,
+        response_format={"type": "json_object"}, temperature=0.2, reasoning_effort="none",
     )
     return json.loads(resp.choices[0].message.content)
 

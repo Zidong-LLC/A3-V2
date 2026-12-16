@@ -5,7 +5,7 @@ import contextvars
 from typing import Callable
 from datetime import datetime, timezone
 
-from app import billing, catalog, emision_automatica, lectura_directa, opciones_cerradas, pagos, pedidos_abandonados, menu_opcion, propuesta_analisis, state, telefono_cliente
+from app import billing, catalog, coherencia, emision_automatica, lectura_directa, opciones_cerradas, pagos, pedidos_abandonados, menu_opcion, propuesta_analisis, salidas, state, telefono_cliente
 from app.text import (
     tokenize as _tokenize, as_text_items as _as_text_items, money as _money, catalog_item_key as _catalog_item_key,
     strip_price_text as _strip_price_text, ACCENT_TRANSLATION as _ACCENT_TRANSLATION,
@@ -3163,6 +3163,29 @@ def _persist_turn(chat_id: str, user_message: str, ai_response: dict) -> str:
 _CAMPOS_PACIENTE = ("species", "breed", "sex", "patient_age", "owner_name")
 
 
+def _sin_la_orden(prev: dict) -> dict:
+    """Los datos del chat sin la orden a medio cargar. Los ESTABLES (médico, dirección)
+    sobreviven por el snapshot, igual que en el followup: se descarta el PACIENTE y su análisis."""
+    campos = dict(prev)
+    estables = {k: v for k, v in campos.items() if k in _CLIENT_MEMORY_FIELDS and v}
+    _reset_order_fields(campos)
+    campos["_prev_order_snapshot"] = estables
+    _carry_over_stable_fields(campos)
+    for marca in ("_stable_confirm_pending", "_correction_pending"):
+        campos.pop(marca, None)
+    if not campos.get("_client_found"):  # todavía no se identificó: el menú arranca limpio
+        for campo in _IDENTIFICATION_RETRY_RESET_FIELDS:
+            campos.pop(campo, None)
+    campos["_pending_intents"] = []
+    return campos
+
+
+def _descartar_orden(prev: dict) -> dict:
+    return _base_route_response(
+        f"Listo, descarto la orden de {prev.get('patient_name')} — no queda registrada. "
+        "¿Cargamos otra orden, o cerramos el pedido?", _sin_la_orden(prev))
+
+
 def _order_boundary_response(session: dict, ai_response: dict, prev: dict,
                              user_message: str) -> dict | None:
     """FRONTERA DE ORDEN humana (ERR-117, decisión del usuario 2026-08-15): el cliente marca
@@ -3198,18 +3221,7 @@ def _order_boundary_response(session: dict, ai_response: dict, prev: dict,
     # Señal-primero; solo aplica a una orden a medio cargar (lo registrado no se toca acá).
     if (signal == "cancel" and prev.get("patient_name")
             and not prev.get("_order_registered")):
-        actual = dict(prev)
-        nombre = actual.get("patient_name")
-        # Los ESTABLES (médico, dirección) sobreviven a la cancelación: viajan por el
-        # snapshot igual que en el followup — lo descartado es el PACIENTE y su análisis.
-        _snap = {k: v for k, v in actual.items() if k in _CLIENT_MEMORY_FIELDS and v}
-        _reset_order_fields(actual)
-        actual["_prev_order_snapshot"] = _snap
-        _carry_over_stable_fields(actual)
-        actual["_pending_intents"] = []
-        return _base_route_response(
-            f"Listo, descarto la orden de {nombre} — no queda registrada. "
-            "¿Cargamos otra orden, o cerramos el pedido?", actual)
+        return _descartar_orden(prev)
 
     # (2026-08-24, guion G — pre-lanzamiento) Sin una orden EN CURSO con contenido no
     # hay frontera que marcar: "necesito un perfil renal para un paciente" recién
@@ -3565,6 +3577,9 @@ def process_turn(
                    if _opcion == opciones_cerradas.FUERA_DE_LISTA else None)
     if _opcion == opciones_cerradas.FUERA_DE_LISTA:
         _opcion = None
+    # «cancelar», «menú» o «volver» a secas: nunca es el dato que se preguntó (decisión 027).
+    _repregunta = _repregunta or salidas.responder(
+        session, prev_fields, history, user_message, _sin_la_orden, _descartar_orden)
 
     # ERR-088: el escalado por "no encuentro tu registro" SÍ se puede deshacer, pero solo
     # con un identificador que exista en la base. Cualquier otro mensaje mantiene el
@@ -3893,6 +3908,14 @@ def process_turn(
     if _opcion and user_message == opciones_cerradas.PIDE_OBSERVACION:
         return _persist_turn(chat_id, user_message, ai_response)
 
+    # La etiqueta del modelo no pisa el dato que el cliente acaba de dar (decisión 027). Va antes
+    # de TODAS las reglas para que ninguna salte a otro lado por una etiqueta sin respaldo.
+    if not _directa and entry_intent == "route_scheduling" and _turn_prev_phase.get() not in TERMINAL_PHASES:
+        _aclarar = coherencia.revisar(session, prev_captured, ai_response, history, user_message)
+        if _aclarar:
+            return _persist_turn(chat_id, user_message, _aclarar)
+        fields = ai_response["captured_fields"]
+
     # Respuesta a una PROPUESTA de análisis, señal-primero (ERR-198; regla del usuario,
     # 2026-11-09: el cliente acepta o rechaza con sus palabras, no con una frase fija).
     _resp_propuesta = _responder_a_la_propuesta(session, _propuesta_previa, fields, ai_response, user_message)
@@ -3936,7 +3959,7 @@ def process_turn(
         # Si el mensaje ADEMÁS pide/ordena los análisis ("quiero X y Y, ¿cuánto el total?"),
         # NO es solo una consulta: el pipeline captura la selección y el total sale del
         # cálculo estructurado (QA-6: la respuesta de precio se tragaba la elección).
-        price_fields = dict(prev_captured)
+        price_fields = coherencia.con_lo_captado(session, prev_captured, fields)
         price_answer = _catalog_price_answer(price_fields, user_message)
         if (price_answer and not _payment_method_from_text(user_message)
                 and not _expresses_order_request(user_message)):
@@ -3946,7 +3969,8 @@ def process_turn(
             return _persist_turn(chat_id, user_message, response)
         operational_answer = _operational_side_question_answer(user_message)
         if operational_answer and not _payment_method_from_text(user_message):
-            response = _base_route_response(operational_answer, dict(prev_captured))
+            response = _base_route_response(operational_answer,
+                                            coherencia.con_lo_captado(session, prev_captured, fields))
             response["message_mode"] = "side_question"
             response = _resume_route_after_lateral_turn(session, response)
             return _persist_turn(chat_id, user_message, response)

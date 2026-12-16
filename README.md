@@ -10,7 +10,7 @@ PDF por el chat, y deriva a equipo humano cuando corresponde.
 
 - Python 3.12+ + Flask
 - Supabase (PostgreSQL) — modelo de datos existente, no modificar
-- OpenAI API (gpt-5.4-mini)
+- OpenAI API (gpt-6-luna)
 - Telegram Bot API y Chatwoot Agent Bot (webhooks)
 - Render (hosting)
 
@@ -70,7 +70,7 @@ TELEGRAM_WEBHOOK_SECRET
 SUPABASE_URL
 SUPABASE_SERVICE_ROLE_KEY
 OPENAI_API_KEY
-OPENAI_MODEL=gpt-5.4-mini
+OPENAI_MODEL=gpt-6-luna
 APP_TIMEZONE=America/Bogota
 CUTOFF_HOUR=17
 CUTOFF_MINUTE=30

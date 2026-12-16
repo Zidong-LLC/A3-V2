@@ -121,7 +121,7 @@ El agente hace exactamente 4 cosas:
 ### Stack (no cambiar)
 - Python 3.12+ + Flask
 - Supabase (PostgreSQL) — modelo de datos existente, no modificar
-- OpenAI API (gpt-5.4-mini)
+- OpenAI API (gpt-6-luna, siempre con `reasoning_effort="none"` — decisión 027)
 - Telegram Bot API + Chatwoot Agent Bot
 - Render
 

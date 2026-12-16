@@ -94,6 +94,16 @@ OPTION_RECONSIDER_MESSAGE = (
     "4. Otro"
 )
 
+# El cliente pidió volver al menú (decisión 027).
+ORDEN_SIN_REGISTRAR = "La orden que estabas cargando no quedó registrada. "
+VOLVER_AL_MENU_MESSAGE = (
+    "¿Con qué te ayudo? Respóndeme con el número:\n"
+    "1. Programar análisis y recogida de muestra\n"
+    "2. Consultar resultados\n"
+    "3. Pagos\n"
+    "4. Otro"
+)
+
 # ── Número de orden ─────────────────────────────────────────────────────────────
 ORDER_NUMBER_NEEDS_CLIENT_MESSAGE = (
     "Para darte el número de tu orden necesito identificarte primero. "

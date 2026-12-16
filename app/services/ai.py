@@ -1,7 +1,7 @@
 import json
 import time
 from openai import OpenAI
-from app.config import OPENAI_API_KEY, OPENAI_MODEL
+from app.config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_REASONING_EFFORT
 from app.prompt import SYSTEM_PROMPT
 from app.schema import RESPONSE_SCHEMA
 from app.services import system_db
@@ -18,11 +18,14 @@ def _entero(valor) -> int:
 def _completar(messages: list[dict], response_format: dict, temperature: float, uso: str) -> dict:
     """Una llamada al modelo. Registra tokens y duración para el panel de sistema."""
     inicio = time.monotonic()
+    # `temperature` solo viaja sin razonamiento: con razonamiento OpenAI responde 400.
+    ajuste = {"temperature": temperature} if OPENAI_REASONING_EFFORT == "none" else {}
     response = _client.chat.completions.create(
         model=OPENAI_MODEL,
         messages=messages,
         response_format=response_format,
-        temperature=temperature,
+        reasoning_effort=OPENAI_REASONING_EFFORT,
+        **ajuste,
     )
     usage = getattr(response, "usage", None)
     system_db.registrar("llm", "openai", "info", uso, details={

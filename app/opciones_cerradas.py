@@ -31,6 +31,10 @@ OBSERVACION_PREGUNTA = (
 OBSERVACION_ABIERTA = "Claro. ¿Qué observación quieres dejar?"
 PIDE_OBSERVACION = "sí, quiero dejar una observación"
 SIN_OBSERVACIONES = "sin observaciones"
+# Antes de borrar una orden por una frase que no lo dice claro (decisión 027).
+CONFIRMA_CANCELAR = "¿Quieres cancelar esta orden?"
+SI_CANCELAR = "sí, cancela esta orden"
+SIGUE_LA_ORDEN = "no, sigamos con esta orden"
 REOFERTA_ESTABLES = "¿Confirmas o quieres cambiar alguno ("
 
 _OTRA_ORDEN_O_CIERRE = [
@@ -57,6 +61,10 @@ PREGUNTAS: list[tuple[str, list[tuple[str, str]]]] = [
     (PEDIDO_OFFER_REASK, _OTRA_ORDEN_O_CIERRE),
     (PEDIDO_CLOSING_QUESTION, _FORMA_DE_PAGO),
     (PAYMENT_METHOD_QUESTION, _FORMA_DE_PAGO),
+    (CONFIRMA_CANCELAR, [
+        ("Sí, cancelar esta orden", SI_CANCELAR),
+        ("No, seguir con la orden", SIGUE_LA_ORDEN),
+    ]),
 ]
 
 # Reoferta de datos heredados: «¿Confirmas o quieres cambiar alguno (dirección, médico o
@@ -79,6 +87,8 @@ SENAL = {
     "contraentrega": "provides_requested_data",
     "pago en línea": "provides_requested_data",
     "confirmo": "affirm",
+    SI_CANCELAR: "cancel",
+    SIGUE_LA_ORDEN: "negate",
     **{texto: "correction" for _, texto in _CAMBIABLES.values()},
 }
 # El cliente escribió un número que no está en la lista: se repite la pregunta, no se adivina.
