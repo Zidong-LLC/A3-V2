@@ -975,3 +975,9 @@ motorizado.
   datos) y recién después decir qué falta. Separar el pedido del ejemplo o la queja general.
 - Si la transcripción parece cortada (la duración del encabezado no coincide con el último minuto),
   decirlo y pedir el resto antes de dar la lista por completa.
+
+## 2026-12-16 — «Al final» quiere decir después de cerrar lo demás con el usuario
+- Corrección del usuario: había pedido dejar el chat para el final, para tratarlo aparte y con foco. Terminé los
+  otros cuatro temas y seguí derecho con el chat, sin avisarle que lo demás estaba listo.
+- Regla: cuando el usuario separa un tema «para después», al terminar lo anterior PARAR, mostrar qué quedó resuelto y
+  qué falta, y esperar que él abra el tema siguiente. Vale más si ese tema toca el flujo conversacional.
