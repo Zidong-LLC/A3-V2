@@ -106,7 +106,7 @@ def test_menu_a_mitad_de_la_orden_y_empezar_otra():
 def test_volver_retrocede_un_paso_y_sigue():
     c = PASOS["raza"][0]()
     c.dice("volver", "unclear")
-    assert "«Felino»" in c.ultimo and "canino, felino" in c.ultimo
+    assert "«felino»" in c.ultimo and "canino, felino" in c.ultimo
     c.dice("Canino")
     assert c.datos["species"] == "Canino" and "raza" in c.ultimo
 

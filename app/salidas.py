@@ -112,6 +112,8 @@ def _un_paso_atras(session: dict, prev: dict, descartar: Callable[[dict], dict])
         return al_menu(prev, descartar)
     campo = _ORDEN_DE_PASOS[hasta - 1]
     anterior = campos.get(campo)
+    if anterior and campo in ("species", "sex"):
+        anterior = str(anterior).lower()  # «felino», como en la pregunta: no es un nombre propio
     _clear_field_for_correction(campos, campo)
     for marca in ("_offering_extra_analysis", "_test_menu_options", "_profile_menu_options",
                   "_test_menu_adds_to_profile"):
