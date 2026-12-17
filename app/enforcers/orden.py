@@ -993,13 +993,22 @@ def _capture_mixed_codes(session: dict, fields: dict, ai_response: dict,
     return _analysis_settled_response(session, fields, f"Listo, registro {' y '.join(partes)}.")
 
 
+def _numeros_de_la_direccion(fields: dict, user_message: str) -> set[str]:
+    """«Cra 72C 23-13 Apt 301» no pide el perfil 301: los números de la dirección que acaba de dictar."""
+    direccion = str(fields.get("pickup_address") or "").lower()
+    numeros, dichos = set(re.findall(r"\d+", direccion)), set(re.findall(r"\d+", user_message))
+    dictada = direccion and (direccion in user_message.lower() or (len(numeros) > 1 and numeros <= dichos))
+    return numeros if dictada else set()
+
+
 def _enforce_catalog_profile_code_selection(session: dict, ai_response: dict, user_message: str) -> dict:
     if ai_response.get("intent") != "route_scheduling" or _is_profile_detail_question(user_message):
         return ai_response
     fields = ai_response.get("captured_fields", {})
     if not (session.get("client_id") or fields.get("_client_found")):
         return ai_response
-    codes = _profile_codes_from_text(user_message)
+    codes = [c for c in _profile_codes_from_text(user_message)
+             if c not in _numeros_de_la_direccion(fields, user_message)]
     if not codes:
         return ai_response
     try:

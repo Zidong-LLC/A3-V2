@@ -5,7 +5,7 @@ que deducir del historial. Por eso «5 A» no era una edad, «Agregar coprológi
 y «ok» dependía de la suerte. Acá se arma ese dato a partir del ESTADO, junto con las formas cortas
 en que contestan los clientes reales. No decide nada: solo se lo cuenta al modelo.
 """
-from app import opciones_cerradas
+from app import opciones_cerradas, orden_analisis
 from app.detectors import _last_bot_message
 from app.flow import missing_route_field, missing_route_field_question
 from app.messages import EXTRA_ANALYSIS_OFFER, PEDIDO_CLOSING_PROMPT, PEDIDO_CLOSING_QUESTION
@@ -38,6 +38,17 @@ _CAMPO = {
     "observations": "«No», «sin», «ninguna», «no gracias» es negate con observations = «sin observaciones». "
                     "Cualquier otra cosa que cuente ES la observación.",
 }
+
+
+def _cargados(prev: dict) -> str:
+    """Lo que la orden ya tiene, y cómo contar un cambio: solo lo que cambia (ERR-215)."""
+    codigos = [] if prev.get("_order_registered") else orden_analisis.codigos(prev)
+    if not codigos:
+        return ""
+    return (f"ANÁLISIS YA CARGADOS EN ESTA ORDEN: {', '.join(codigos)}. Si el cliente pide un cambio, devuelve SOLO el "
+            "cambio, con los códigos del catálogo: en selected_tests lo que se AGREGA, en removed_tests lo que se QUITA. "
+            "«Cambia X por Y», «en vez de X, Y» y «era Y, no X» llenan los dos. «Solo X» o «mejor X» dejan en "
+            "removed_tests lo que ya no va. Si no pide ningún cambio de análisis, los dos van en null.\n")
 
 
 def describir(session: dict, prev: dict, history: list[dict]) -> str | None:
@@ -73,7 +84,7 @@ def describir(session: dict, prev: dict, history: list[dict]) -> str | None:
                 guia = _CAMPO[falta]
         else:
             return None
-    return (f"PREGUNTA ABIERTA (lo último que se le preguntó; su mensaje casi siempre la responde): {pregunta}\n"
+    return (f"{_cargados(prev)}PREGUNTA ABIERTA (lo último que se le preguntó; su mensaje casi siempre la responde): {pregunta}\n"
             f"Cómo leer la respuesta: {guia}\n"
             "Todo dato que nombres en tu respuesta TIENE que estar en captured_fields: si dices que lo registras, "
             "guárdalo. Si el mensaje trae varios datos, van todos. "

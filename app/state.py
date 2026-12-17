@@ -117,7 +117,7 @@ FLAGS_CIERRE = frozenset({
     "_pedido_id", "_pedido_cerrado", "_pedido_awaiting_payment", "_pedido_offer_pending", "_pedido_offer_reasked", "_pedido_profiles", "_pedido_ordenes",
     # Corrección POST-CIERRE (2026-08-24, guiones M/M2): el id/número de la última orden
     # registrada y las dos marcas del flujo corregir→confirmar→actualizar.
-    "_last_request_id", "_last_order_number", "_post_close_correction_field", "_post_close_correction",
+    "_last_request_id", "_last_order_number", "_post_close_correction_field", "_post_close_correction", "_cambio_registrada",
     # Consulta de resultados por chat (paso 3.4a): ids de los PDF que main.py entrega
     # después de responder. Vive un solo turno: se limpia apenas se intenta el envío.
     "_deliver_results",

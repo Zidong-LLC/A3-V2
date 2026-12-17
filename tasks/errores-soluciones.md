@@ -5644,10 +5644,10 @@ conversaciones" teniendolas todas delante.
 - **Tests:** `tests/test_mismos_analisis.py` (27 de los 35 casos iniciales fallaban sin el arreglo). Con GPT-6 Luna, las tres formas de pedirlo
   quedaron bien.
 
-## ERR-215 — [ABIERTO] Agregar, quitar o cambiar un análisis deja mal la orden y a veces el precio
+## ERR-215 — Agregar, quitar o cambiar un análisis deja mal la orden y a veces el precio
 
-- **Fecha:** 2026-12-16, pruebas pesadas pedidas por el usuario · **Estado:** ABIERTO, diagnosticado; el arreglo toca el
-  flujo y espera su OK.
+- **Fecha:** 2026-12-16, pruebas pesadas pedidas por el usuario · **Estado:** CORREGIDO el 17/12 en
+  commit local, con OK del usuario; falta desplegar y probar por WhatsApp.
 - **Síntoma:** en 28 charlas con GPT-6 Luna (2 a 4 órdenes, varios análisis por orden), de 195 pedidos sobre análisis
   quedaron bien 99. Cambiar uno por otro: 0 de 16. Quitar: 16 de 39. Agregar: 22 de 52. Lista inicial: 36 de 49.
   1. Con el resumen en pantalla, «agrega 1101» deja SOLO el 1101 y borra los demás sueltos.
@@ -5666,3 +5666,26 @@ conversaciones" teniendolas todas delante.
   no se ven en ese dato.
 - **Propuesta:** una sola pieza que aplique agregar, quitar y cambiar sobre la orden guardada, resolviendo los nombres con
   `catalog.resolve_tests`, y que nunca reste del perfil lo que el perfil no trae.
+- **Solución (decisión 029):** la respuesta del modelo se lee como un CAMBIO sobre la orden guardada. Módulos nuevos:
+  `lectura_catalogo`, `sentido_analisis`, `orden_analisis`, `cambios_analisis`, `turno_analisis` y `cambio_registrada`.
+- **Verificado:** con Luna, las mismas 28 charlas pasaron de 99 de 195 a 185 de 185, y 24 charlas nuevas dieron 188 de 189
+  con 71 órdenes y ningún total mal. Última tanda de mensajes nunca vistos: 478 de 480 (dos tandas de 240).
+- **Tests:** `tests/test_cambios_analisis.py`, `tests/test_cambios_analisis_reales.py`.
+- **Cambio en un test viejo:** dos casos de `test_no_copia_si_no_pidio_los_mismos_analisis` se reemplazaron, porque copiar
+  «menos uno» ahora es lo pedido.
+
+## ERR-216 — Análisis cobrados o borrados por una palabra que no los pedía
+
+- **Fecha:** 2026-12-17, pruebas con mensajes escritos por otra IA · **Estado:** CORREGIDO en commit local.
+- **Síntoma y causa:** ya estaban en producción, casi todos por leer una palabra suelta como si nombrara un análisis.
+  1. «Viene en ayunas» cobraba Colesterol Total (Ayunas).
+  2. «Gracias por la ayuda» borraba los análisis para recomendar un perfil.
+  3. «Buen día… agreguen el análisis» se tomaba por «¿cuántos días tarda?» y se perdía el cambio de propietario.
+  4. «Apt 301» registraba el Perfil Felinos I ($53.000) y la dirección se pedía tres veces.
+  5. «Evaluar los electrolitos» o «la función renal» cobraba el panel de $113.000.
+  6. «Paciente canina» sumaba la TSH Canina ($40.000).
+  7. «¿Cuánto vale el 1405?» lo agregaba a la orden.
+  8. Con una lista en pantalla, «quiten el cortisol (1505)» lo elegía.
+- **Solución:** la lectura del catálogo tapa los verbos, descarta la especie y lo que cuenta el caso si el modelo no lo leyó
+  como pedido, y los números de la dirección no son perfiles.
+- **Tests:** `tests/test_cambios_analisis_reales.py`.

@@ -35,6 +35,10 @@ SIN_OBSERVACIONES = "sin observaciones"
 CONFIRMA_CANCELAR = "¿Quieres cancelar esta orden?"
 SI_CANCELAR = "sí, cancela esta orden"
 SIGUE_LA_ORDEN = "no, sigamos con esta orden"
+# Cambiar los análisis de una orden ya registrada (decisión 029).
+CONFIRMA_CAMBIO = "¿Confirmas el cambio?"
+SI_CAMBIAR = "sí, confirmo el cambio"
+NO_CAMBIAR = "no, dejarla como estaba"
 REOFERTA_ESTABLES = "¿Confirmas o quieres cambiar alguno ("
 
 _OTRA_ORDEN_O_CIERRE = [
@@ -65,6 +69,10 @@ PREGUNTAS: list[tuple[str, list[tuple[str, str]]]] = [
         ("Sí, cancelar esta orden", SI_CANCELAR),
         ("No, seguir con la orden", SIGUE_LA_ORDEN),
     ]),
+    (CONFIRMA_CAMBIO, [
+        ("Sí, cambiarla", SI_CAMBIAR),
+        ("No, dejarla como estaba", NO_CAMBIAR),
+    ]),
 ]
 
 # Reoferta de datos heredados: «¿Confirmas o quieres cambiar alguno (dirección, médico o
@@ -89,6 +97,8 @@ SENAL = {
     "confirmo": "affirm",
     SI_CANCELAR: "cancel",
     SIGUE_LA_ORDEN: "negate",
+    SI_CAMBIAR: "affirm",
+    NO_CAMBIAR: "negate",
     **{texto: "correction" for _, texto in _CAMBIABLES.values()},
 }
 # El cliente escribió un número que no está en la lista: se repite la pregunta, no se adivina.

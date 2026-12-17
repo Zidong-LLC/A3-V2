@@ -15,7 +15,13 @@ Contiene la lógica del agente conversacional A3. El estado actual prioriza esta
 | `rules.py` | Lógica de negocio pura sin I/O (corte, motorizado) | < 100 líneas |
 | `coherencia.py` | Antes de las reglas: el dato del cliente manda sobre la etiqueta del modelo (decisión 027) | ~230 líneas |
 | `pregunta_abierta.py` | Le dice al modelo qué pregunta está contestando el cliente (decisión 028) | < 200 líneas |
-| `mismos_analisis.py` | «Los mismos análisis»: copia la orden anterior del pedido, sin pasar por el modelo (ERR-214) | < 100 líneas |
+| `mismos_analisis.py` | «Los mismos análisis»: copia la orden anterior del pedido, sin pasar por el modelo (ERR-214) | < 150 líneas |
+| `turno_analisis.py` | El turno que agrega, quita, cambia o copia análisis: si lo es y qué se contesta (decisión 029) | < 200 líneas |
+| `cambios_analisis.py` | El cálculo: lo que dijo el cliente aplicado sobre la orden guardada | ~210 líneas |
+| `lectura_catalogo.py` | Qué análisis y perfiles nombra un mensaje, todos y en orden | ~260 líneas |
+| `sentido_analisis.py` | Si cada uno entra, sale o queda, por la frase: red del modelo | < 200 líneas |
+| `orden_analisis.py` | Leer y mover los análisis de una orden (sueltos, perfil, adicionales) | ~110 líneas |
+| `cambio_registrada.py` | Corregir análisis de una orden ya registrada del pedido abierto, con el sí del cliente | < 200 líneas |
 | `espera.py` | Cuánto esperar antes de contestar: menos si eligió una opción numerada | < 50 líneas |
 | `salidas.py` | Cancelar, menú y volver en cualquier paso | < 200 líneas |
 | `config.py` | Lee y valida variables de entorno | < 50 líneas |

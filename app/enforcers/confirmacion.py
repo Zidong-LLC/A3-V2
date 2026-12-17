@@ -2,7 +2,7 @@
 
 Muestra el resumen editable, maneja los ajustes de análisis durante la confirmación y
 ejecuta el cierre determinístico cuando el cliente confirma con la orden completa."""
-from app import state
+from app import sentido_analisis, state
 from app.text import as_text_items as _as_text_items, tokenize as _tokenize
 from app.flow import (
     base_route_response as _base_route_response,
@@ -19,6 +19,7 @@ from app.detectors import (
     _profile_codes_from_text,
     _wants_partial_analysis_change,
 )
+from app.lectura_catalogo import leer, normalizar
 from app.menus import _store_selected_profile_fields
 from app.laterales import _operational_side_question_answer
 from app.orders import (
@@ -267,6 +268,10 @@ def _confirmation_analysis_adjustment(session: dict, fields: dict, user_message:
 
     rows = (db.get_tests_by_codes_or_names([user_message])
             or db.get_tests_by_codes_or_names(_named_analysis_terms(user_message)))
+    if rows and not pending_action and not sentido_analisis.hay_verbo(normalizar(user_message)):
+        # El parecido por palabras no alcanza para cobrar: «viene en ayunas» traía Colesterol Total (Ayunas).
+        nombrados = leer(user_message, db.list_catalog_tests(limit=5000), []).codigos()
+        rows = [r for r in rows if str(r.get("code")) in nombrados]
     if not rows:
         if signal == "negate" or tokens & {"nada", "ninguno", "ninguna"}:
             return None

@@ -85,6 +85,7 @@ _ACTION_STOPWORDS = frozenset({
     "agregue", "agregarle", "agregarme", "sumar", "suma", "añadir", "anadir", "poner",
     "ponme", "incluir", "incluye", "otro", "otra", "otros", "otras", "tambien", "también",
     "quitar", "quita", "sacar", "saca", "eliminar", "elimina", "cambiar", "cambia",
+    "ayunas", "ayuno",  # cómo viene el paciente, no un análisis: traía Colesterol Total (Ayunas)
 })
 
 

@@ -16,6 +16,7 @@ from unittest.mock import MagicMock, patch
 from app import agent, telefono_cliente
 from app.detectors import _detect_which_field_is_being_asked
 from app.flow import missing_route_field, missing_route_field_question
+from app.services import db as db_real
 
 SENALES = ("provides_requested_data", "affirm", "negate", "correction",
            "new_or_unregistered_client", "provides_client_identifier", "same_as_previous",
@@ -86,6 +87,7 @@ class Charla:
         base.get_client_memory.return_value = None
         base.get_last_order_for_client.side_effect = lambda _c: self.ordenes[-1] if self.ordenes else None
         base.list_catalog_tests.side_effect = lambda *_a, **_k: [dict(t) for t in ANALISIS.values()]
+        base.list_catalog_profiles.side_effect = lambda *_a, **_k: [dict(p) for p in PERFILES.values()]
         base.get_tests_by_codes.side_effect = _por_codigo
         base.get_tests_by_codes_or_names.side_effect = _por_codigo
         base.get_catalog_profiles_by_codes.side_effect = lambda codigos, *_a: [
@@ -103,6 +105,7 @@ class Charla:
         base.close_pedido.side_effect = self._cerrar_pedido
         base.list_pedido_requests.side_effect = lambda pid: [o for o in self.ordenes if o["pedido_id"] == pid]
         base.create_request.side_effect = self._crear_orden
+        base.update_request_analysis.side_effect = self._cambiar_analisis
         return base
 
     def _guardar_sesion(self, _chat, respuesta):
@@ -134,6 +137,13 @@ class Charla:
                     "removed_tests": _por_codigo(campos.get("removed_tests")),
                     "extra_profiles": list(campos.get("_extra_profiles") or []),
                     "total_estimated": total}}}
+
+    def _cambiar_analisis(self, request_id, campos):
+        orden = next(o for o in self.ordenes if o["id"] == request_id)
+        orden.update({c: campos.get(c) for c in ("exam_type", "selected_tests", "removed_tests")},
+                     perfil=campos.get("_selected_profile_code"),
+                     extras=[p["code"] for p in campos.get("_extra_profiles") or []])
+        return db_real._profile_event_payload(campos)
 
     # ── El «modelo» ───────────────────────────────────────────────────────────────
 

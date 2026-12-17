@@ -26,7 +26,7 @@ from app.detectors import (
     _says_thats_all,
     _wants_new_order_strict,
 )
-from app.detectors.analisis import _proceed_phrase_in_text
+from app.detectors.analisis import _is_generic_blood_analysis, _proceed_phrase_in_text
 from app.flow import base_route_response, missing_route_field, missing_route_field_question
 from app.lectura_directa import _NADA, NO_ENTENDI
 from app.messages import CORRECTION_PROMPT
@@ -168,6 +168,8 @@ def revisar(session: dict, prev: dict, ai_response: dict, history: list[dict], m
     falta = missing_route_field(session, prev)
     if falta == "client":
         return None
+    if falta == "exam_type" and _is_generic_blood_analysis(mensaje) and len(tokenize(mensaje)) <= 6:
+        campos["exam_type"] = mensaje.strip()  # el modelo a veces inventaba un perfil y no se abría el menú
     etiquetas = [e for e in (senal if senal in _SALTOS else None, intencion if intencion in _OTRO_SERVICIO else None) if e]
     otra_identidad = any(_cambio(k, campos, prev) for k in ("clinic_name", "tax_id"))
     otro_paciente = bool(prev.get("patient_name")) and _cambio("patient_name", campos, prev)

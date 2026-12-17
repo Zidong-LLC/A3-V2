@@ -2420,7 +2420,10 @@ Pedido: GPT-6 Luna, sin gastar en pruebas por ahora, mismo sistema pero ordenado
       total exactos, primera comprobación real de la decisión 025
 - [x] 8b. ERR-214, salió al releer esa charla: «los mismos análisis» perdía el agregado. Corregido en local
 - [ ] 8c. Con OK: desplegar ERR-214 y limpiar la prueba (órdenes 047 y 048, borrador 33051, teléfono guardado)
-- [ ] 8d. ERR-215 (agregar, quitar y cambiar análisis): diagnosticado con pruebas pesadas, espera OK para arreglar
+- [x] 8d. ERR-215 y ERR-216 corregidos en local (17/12, decisión 029): mensajes nuevos con Luna 478 de 480 (dos tandas de 240)
+- [x] 8e. Órdenes de prueba 047 y 048 canceladas
+- [ ] 8f. Con OK: desplegar y probar por WhatsApp una orden con cambios y una corrección sobre una orden registrada
+- [ ] 8g. Preguntar a A3: si piden un análisis que el perfil ya trae, ¿se cobra aparte? (hoy sí)
 - [ ] 9. El push apagó `ALEGRA_EMISSION_ENABLED` (Render aplica `render.yaml`, que dice `false`): con OK, volver a
       encenderla y que `render.yaml` deje de pisarla
 - **Resultado (16/12):** suite 3507; con Luna, 22 de 23 charlas difíciles sin tropiezos en la última ronda. Gasto: US$4,30.

@@ -5,6 +5,8 @@ Movidas TAL CUAL de agent.py (puro movimiento, sin cambio de lógica). Vive enci
 flow/menus/text y debajo de enforcers/agent: `_resume_route_after_lateral_turn` necesita
 `menus._reply_asks_missing_field`, y menus ya importa de flow — por eso no puede vivir en
 flow.py (ciclo)."""
+import re
+
 from app.text import tokenize as _tokenize, strip_question_sentences as _strip_question_sentences
 from app.flow import (
     ROUTE_REQUIRED_FIELDS as _ROUTE_REQUIRED_FIELDS,
@@ -55,7 +57,8 @@ def _is_service_question(text: str, tokens: set) -> bool:
 
 def _operational_side_question_answer(text: str) -> str | None:
     """Preguntas operativas de A3: responder sin inventar, antes de retomar el flujo."""
-    tokens = set(_tokenize(text))
+    # «Buen día… los análisis» saluda, no pregunta por los días que tarda.
+    tokens = set(_tokenize(re.sub(r"(?i)\bbuen(?:os|as)? d[ií]as?\b", " ", text or "")))
     if not tokens:
         return None
 

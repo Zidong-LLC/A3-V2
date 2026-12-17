@@ -551,3 +551,18 @@ El cambio de SEDE (B-L) no se tocó. Toca B2/B12; implementado en
   cuando contesta un número donde va un nombre.
 - **Estado:** probado con GPT-6 Luna; ✅ el usuario lo probó por WhatsApp el 16/12 y quedó conforme.
 - **«Los mismos análisis» (ERR-214, en local):** copia todo lo de la orden anterior del pedido. Sin textos nuevos.
+
+## Cambio 2026-12-17 — Agregar, quitar, cambiar y copiar análisis (decisión 029; toca B9, B9.5 y B11)
+
+- **Pedido del usuario (16/12):** mejorar los pedidos complejos, «que es lo que normalmente pasará».
+- **Qué cambia en la charla:** en cualquier paso se pueden pedir varios cambios juntos; el bot dice qué quita y qué agrega, y
+  lo demás queda igual. «Los mismos de Greta menos el 1101» funciona. Un precio o una muestra se contestan sin tocar la orden.
+- **Orden ya registrada, pedido abierto:** «agrégale un coprológico a Greta» muestra cómo quedaría y pide el sí.
+- **Textos nuevos, ⏳ POR APROBAR:** «Listo, quito X y agrego Y.»; «X no está en esta orden.»; «¿Cuál quito: A o B?»; «La
+  orden de Greta quedaría así: … ¿Confirmas el cambio?»; «Listo, la orden … de Greta quedó actualizada.»; «¿En cuál orden
+  hago el cambio: Greta o Nala?»; «Listo, dejo la orden como estaba.»; «Si quito eso, la orden de Greta queda sin análisis.
+  ¿Qué análisis le dejamos?»; «1405 Sodio vale $15.000.»; «Para 1405 Sodio la muestra es: Tubo Rojo.»; «No pude cambiar esa
+  orden: quedó como estaba. Escríbele al laboratorio para que la ajusten antes de la recogida.»
+- **Fuera de los análisis (ERR-216):** «buen día», «gracias por la ayuda», «viene en ayunas» y el número de apartamento ya
+  no disparan otra cosa, y una dirección repetida se toma.
+- **Estado:** probado con GPT-6 Luna; falta por WhatsApp.

@@ -29,6 +29,9 @@ _CERRAR = frozenset({"pagar", "pago", "pagamos", "cerrar", "cerramos", "cierra",
 _ORDENES = frozenset({"orden", "ordenes", "paciente", "pacientes", "pedido", "pedidos"})
 
 
+_DIRECCION = re.compile(r"(?i)^(?:cra|carrera|cr|kr|cl|cll|calle|av|avenida|ak|ac|dg|diag\w*|tv|transv\w*|autop\w*|km|vereda|finca)\b.*\d")
+
+
 def respuesta_de_opcion(session: dict, prev: dict, texto: str, senal: str) -> dict:
     """Lo mismo que devolvería el modelo si leyera bien la opción elegida. El resto del turno
     sigue por el pipeline de siempre."""
@@ -102,6 +105,19 @@ def descartar_no_dicho(campos: dict, prev: dict, history: list[dict], mensaje: s
         dichas = {t for t in tokenize(str(obs)) if len(t) >= 4}
         if not (dichas & tokens or any(t.startswith("observaci") for t in tokens)):
             campos["observations"] = None
+
+
+def tomar_direccion(session: dict, prev: dict, campos: dict, senal: str | None, mensaje: str) -> None:
+    """Se le preguntó la dirección y la escribió. Si es la misma de antes, el modelo no la devuelve
+    («ya está confirmada») y la pregunta se repetía; además «Apt 301» entraba como el perfil 301."""
+    if (senal != "provides_requested_data" or prev.get("_address_confirmation_pending")
+            or missing_route_field(session, prev) != "pickup_address"):
+        return
+    dicha, leida = (mensaje or "").strip(), str(campos.get("pickup_address") or "")
+    if not leida and _DIRECCION.search(dicha) and "?" not in dicha and "\n" not in dicha:
+        campos["pickup_address"] = leida = dicha
+    if leida and tokenize(leida) == tokenize(dicha):  # el mensaje es solo la dirección
+        campos["exam_type"] = campos["selected_tests"] = None
 
 
 def numero_suelto(session: dict, prev: dict, ai_response: dict, mensaje: str) -> None:

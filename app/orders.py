@@ -2,7 +2,7 @@
 confirmación y cierre, menús de categoría y capturas de selección de perfil."""
 import re
 
-from app import catalog, state
+from app import catalog, orden_analisis, state
 from app.config import PEDIDOS_ENABLED
 from app.text import (
     tokenize as _tokenize, money as _money, as_text_items as _as_text_items,
@@ -131,9 +131,21 @@ def _order_summary_lines(fields: dict, header: str) -> list[str] | None:
     if not PEDIDOS_ENABLED:
         lines.append(f"- Forma de pago: {fields.get('payment_method')}")
 
+    return lines + lineas_de_analisis(fields)
+
+
+def lineas_de_analisis(fields: dict) -> list[str]:
+    """Qué se hace y cuánto vale: la parte de dinero del resumen."""
+    lines = []
     if fields.get("_selected_profile_code"):
         added_rows = db.get_tests_by_codes_or_names(_as_text_items(fields.get("selected_tests")))
         removed_rows = db.get_tests_by_codes_or_names(_as_text_items(fields.get("removed_tests")))
+        if removed_rows and fields.get("_selected_profile_description"):
+            # Del precio de un perfil solo se resta lo que el perfil trae: quitar un agregado
+            # dejó una orden en $1.000 (ERR-215).
+            trae = orden_analisis.incluidos(fields, removed_rows)
+            removed_rows = [r for r in removed_rows if str(r["code"]) in trae]
+            fields["removed_tests"] = list(trae)
         base_price = int(fields.get("_selected_profile_price") or 0)
         # ERR-077: el cliente eligió VARIOS perfiles del menú ("1, 3 y 6"). El primero es el
         # base; los demás viajan en _extra_profiles con su precio de catálogo. No pueden ir
@@ -557,7 +569,25 @@ def _menu_for_ambiguous_term(fields: dict, term: str) -> str | None:
         lines += _profile_menu_option_lines(profiles)
         lines.append("Decime el número o el nombre del que prefieras.")
         return "\n".join(lines)
+    # «colesterol» no es un área ni una categoría, pero hay tres: antes se perdía sin aviso.
+    varios = _los_que_se_llaman(term, fields.get("species"))
+    if varios:
+        _store_test_menu_options(fields, varios)
+        fields["_test_menu_adds_to_profile"] = True
+        return _test_area_suggestion_reply(term.strip().lower(), varios)
     return None
+
+
+def _los_que_se_llaman(term: str, species: str | None) -> list[dict]:
+    res = catalog.resolve_tests(term, db.list_catalog_tests(limit=5000), species)
+    return res.tests if res.status == catalog.AMBIGUOUS and 1 < len(res.tests) <= 12 else []
+
+
+def opciones_de(term: str, species: str | None) -> list[dict]:
+    """Los análisis o perfiles que abre un término ambiguo, sin tocar la orden."""
+    area, tests = db.find_tests_by_area(term, species, limit=10)
+    return (tests if area else []) or db.list_catalog_profiles_matching_category(
+        term, species, limit=11) or _los_que_se_llaman(term, species)
 
 
 def _scan_ambiguous_terms(fields: dict, user_message: str) -> list[str]:

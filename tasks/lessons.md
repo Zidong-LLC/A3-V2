@@ -7,6 +7,10 @@
 **Problema:** se informó «22 de 23 charlas perfectas» y la primera prueba real falló. En ~4.630 mensajes ningún cliente simulado copió una orden, quitó ni cambió un análisis, y el juez no comparaba el total. La prueba pesada encontró ERR-215.
 **Regla:** al informar pruebas, decir qué pedidos NO se probaron. Toda prueba del chat compara códigos y pesos contra lo que el cliente quiso, mirando la orden guardada después de cada mensaje, con varias órdenes, varios análisis y cambios.
 
+### L-2026-12-17 — Los mensajes de prueba los escribe otra IA, y el banco viejo se vuelve a correr
+**Problema:** con mis propias frases daba 185 de 185; con mensajes escritos por otra IA la primera tanda dio 89 de 120. Y uno de mis arreglos hizo que «los mismos» copiara los análisis de otro paciente: lo encontró un banco anterior, no la suite.
+**Regla:** medir con mensajes que no escribí yo y que no usé para corregir, repetir todo lo grabado después de cada arreglo, y volver a correr los bancos anteriores antes de cerrar. El fallo más grave es el que borra lo que nadie nombró: buscarlo primero.
+
 ### L58 — Identificación de cliente también viene como "X es la clínica", no solo "clínica es X" (RESUELTO-026)
 **Problema:** `animal Pet es la clínica con la que trabajo` se guardó como `Con La Que Trabajo`; la BD sí tenía `Animal Pets` activo, pero el extractor asumía que el nombre siempre venía después de la palabra clínica/veterinaria.
 **Regla:** los extractores de cliente deben cubrir ambos órdenes naturales: `la clínica es X` y `X es la clínica...`. Si el nombre limpio (`Animal Pet`) matchea y la frase completa no, el bug es extracción, no Supabase.

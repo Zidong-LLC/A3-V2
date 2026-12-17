@@ -2528,6 +2528,24 @@ def update_request_order_fields(request_id: str, cambios: dict) -> None:
     }).execute()
 
 
+def update_request_analysis(request_id: str, campos: dict) -> dict | None:
+    """Cambia los análisis de una orden registrada (decisión 029): lo que se factura (`profile` del
+    evento `created`), el rótulo de la orden y el rastro en un evento `corrected`. Devuelve el
+    `profile` nuevo, o None si la orden ya no se puede tocar."""
+    from app.services import ordenes_db
+    atada, evento = ordenes_db.ataduras(request_id), ordenes_db.evento_creacion(request_id)
+    perfil = _profile_event_payload(campos)
+    if not evento or not perfil or atada["muestras"] or atada["resultados"]:
+        return None
+    anterior = (evento.get("event_payload") or {}).get("profile")
+    ordenes_db.guardar_perfil(request_id, evento, perfil, campos.get("exam_type") or perfil["base_profile"]["name"])
+    _client.table("request_events").insert({
+        "request_id": request_id, "event_type": "corrected",
+        "event_payload": {"changes": {"profile": {"antes": anterior, "ahora": perfil}}},
+    }).execute()
+    return perfil
+
+
 # ── Pedidos (decisión 011) ──────────────────────────────────────────────────────
 # El PEDIDO agrupa las órdenes de una sesión de carga y es la unidad que se factura: una
 # forma de pago y una factura para todas sus órdenes. Estas funciones son la capa de datos;

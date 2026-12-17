@@ -6,7 +6,6 @@ cada orden con sus códigos (`_pedido_profiles`, lo que después se factura): de
 """
 import re
 
-from app import catalog
 from app.detectors import _is_same_as_previous
 from app.services import db
 from app.text import tokenize
@@ -15,21 +14,35 @@ _COSA = r"(?:analisis|examen|examenes|prueba|pruebas|perfil|perfiles|estudio|est
 _MISMOS = re.compile(rf"\bmism[oa]s? (?:tipo de )?{_COSA}\b|\b{_COSA} (?:(?:que|sean|son|los|las|de|la) ){{0,3}}(?:mism[oa]s?|igual(?:es)?)\b"
                      rf"|\bigual(?:es)? {_COSA}\b")
 _REPITE = re.compile(r"\b(?:mism[oa]s?|igual(?:es)?|siempre|otra|anterior)\b")  # «los mismos», cuando se pregunta el análisis
-# «los mismos menos el cortisol»: no es una copia, y adivinar qué se saca sería cobrar mal.
-_EXCEPCION = re.compile(r"\b(?:menos|excepto|salvo|pero|quit\w*|sac\w*|cambi\w*)\b|\bsin (?!observaci)")
+# Dictando al paciente: «Nala, labradora de 3 años, lo mismo de Greta». «El mismo dueño» no es esto.
+_DICTADO = re.compile(r"\b(?:lo mismo|los mismos|las mismas|igual (?:que|a) (?:la|el|lo) anterior)\b"
+                      r"(?! (?:(?:de|del|la|el) )?(?:due\w+|propietari\w+|doctor\w*|medic\w+|datos|direcci\w+|veterinari\w+|clinic\w+|raza|edad))")
 
 
-def los_pide(mensaje: str) -> bool:
-    return bool(_MISMOS.search(" ".join(tokenize(mensaje))))
+def los_pide(mensaje: str, prev: dict | None = None) -> bool:
+    texto = " ".join(tokenize(mensaje))
+    return bool(_MISMOS.search(texto) or _dictado(texto, prev or {}))
+
+
+def _dictado(texto: str, prev: dict) -> bool:
+    """A «¿seguimos con los mismos datos?», «los mismos» confirma médico y dirección, no análisis:
+    ahí hace falta que diga de quién («lo mismo de Greta»)."""
+    return bool(_DICTADO.search(texto)) and (not prev.get("_stable_confirm_pending") or bool(_nombrada(prev, texto)))
 
 
 def copiar(campos: dict, prev: dict, mensaje: str, falta: str | None) -> dict:
-    """Los campos del análisis de la orden anterior si el cliente pidió «los mismos»; vacío si no."""
+    """Los campos del análisis de la orden anterior si el cliente pidió «los mismos»; vacío si no.
+
+    Lo que sume, quite o cambie en el mismo mensaje lo aplica después `cambios_analisis`."""
     texto = " ".join(tokenize(mensaje))
-    pide = _MISMOS.search(texto) or (falta == "exam_type" and _is_same_as_previous(mensaje) and _REPITE.search(texto))
-    anterior = _la_orden(prev, texto) if pide and not _EXCEPCION.search(texto) else None
-    if not anterior:
-        return {}
+    pide = (_MISMOS.search(texto) or (falta == "exam_type" and _is_same_as_previous(mensaje) and _REPITE.search(texto))
+            or (not prev.get("exam_type") and _dictado(texto, prev)))
+    anterior = _la_orden(prev, texto) if pide else None
+    return desde_el_pedido(anterior) if anterior else {}
+
+
+def desde_el_pedido(anterior: dict) -> dict:
+    """Los campos del análisis a partir del `profile` guardado en el pedido; vacío si algo ya no existe."""
     base = anterior.get("base_profile") or {}
     codigos = [str(p["code"]) for p in [base, *(anterior.get("extra_profiles") or [])] if p.get("code")]
     perfiles = {str(p["code"]): p for p in db.get_catalog_profiles_by_codes(codigos)} if codigos else {}
@@ -37,12 +50,6 @@ def copiar(campos: dict, prev: dict, mensaje: str, falta: str | None) -> dict:
         return {}  # A3 lo sacó del catálogo: se pregunta, como siempre
     sueltos = [str(t["code"]) for t in anterior.get("added_tests") or [] if t.get("code")]
     quitados = [str(t["code"]) for t in anterior.get("removed_tests") or [] if t.get("code")]
-    # «los mismos y un coprológico»: lo que nombró después se suma.
-    if resto := texto[pide.end():].strip():
-        nombrados = catalog.resolve_tests(resto, db.list_catalog_tests(limit=5000),
-                                          campos.get("species") or prev.get("species"), collect_partial=True)
-        sueltos += [str(t["code"]) for t in nombrados.tests if nombrados.status == catalog.EXACT
-                    and str(t["code"]) not in sueltos]
     if not codigos and not sueltos:
         return {}
     copia = {"exam_type": base.get("name"), "selected_tests": sueltos or None, "removed_tests": quitados or None}
@@ -58,10 +65,15 @@ def copiar(campos: dict, prev: dict, mensaje: str, falta: str | None) -> dict:
 
 def _la_orden(prev: dict, texto: str) -> dict | None:
     """La del paciente que nombró («los mismos análisis de Greta»); si no nombró a nadie, la última."""
+    perfiles = prev.get("_pedido_profiles") or []
+    return _nombrada(prev, texto) or (perfiles[-1] if perfiles else None)
+
+
+def _nombrada(prev: dict, texto: str) -> dict | None:
     perfiles, fichas = prev.get("_pedido_profiles") or [], prev.get("_pedido_ordenes") or []
     if len(perfiles) == len(fichas):
         for perfil, ficha in zip(reversed(perfiles), reversed(fichas)):
             nombre = " ".join(tokenize(str(ficha.get("patient_name") or "")))
             if nombre and re.search(rf"\b{re.escape(nombre)}\b", texto):
                 return perfil
-    return perfiles[-1] if perfiles else None
+    return None

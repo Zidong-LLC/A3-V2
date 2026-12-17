@@ -111,8 +111,8 @@ def test_copia_la_orden_del_paciente_que_nombro_o_la_ultima(mensaje, codigo, mon
     assert mismos_analisis.copiar({}, PEDIDO, mensaje, None)["selected_tests"] == [codigo]
 
 
-@pytest.mark.parametrize("mensaje", ("el mismo propietario y análisis 1101", "el mismo médico", "los mismos menos el cortisol",
-                                     "los mismos análisis pero sin el coprológico", "los mismos datos"))
+@pytest.mark.parametrize("mensaje", ("el mismo propietario y análisis 1101", "el mismo médico", "la misma dueña",
+                                     "los mismos datos", "lo mismo de dirección"))
 def test_no_copia_si_no_pidio_los_mismos_analisis(mensaje):
     assert mismos_analisis.copiar({}, PEDIDO, mensaje, "patient_name") == {}
 

@@ -5,7 +5,7 @@ import contextvars
 from typing import Callable
 from datetime import datetime, timezone
 
-from app import billing, catalog, coherencia, emision_automatica, lectura_directa, mismos_analisis, opciones_cerradas, pagos, pedidos_abandonados, menu_opcion, pregunta_abierta, propuesta_analisis, salidas, state, telefono_cliente
+from app import billing, cambio_registrada, catalog, coherencia, emision_automatica, lectura_directa, opciones_cerradas, pagos, pedidos_abandonados, menu_opcion, orden_analisis, pregunta_abierta, propuesta_analisis, salidas, sentido_analisis, state, telefono_cliente, turno_analisis
 from app.text import (
     tokenize as _tokenize, as_text_items as _as_text_items, money as _money, catalog_item_key as _catalog_item_key,
     strip_price_text as _strip_price_text, ACCENT_TRANSLATION as _ACCENT_TRANSLATION,
@@ -244,6 +244,8 @@ logger = logging.getLogger(__name__)
 # el registro del sistema: sin eso, las fallas del 17/11 hubo que deducirlas (ERR-209).
 _turn_telefono: contextvars.ContextVar[str] = contextvars.ContextVar("turn_telefono", default="")
 _turn_lectura: contextvars.ContextVar[dict] = contextvars.ContextVar("turn_lectura", default={})
+# Análisis ya resueltos por `turno_analisis` en este turno (mensaje que además dicta al paciente).
+_analisis_del_turno: contextvars.ContextVar[dict | None] = contextvars.ContextVar("analisis_del_turno", default=None)
 _turn_prev_phase: contextvars.ContextVar[str] = contextvars.ContextVar(
     "turn_prev_phase", default=""
 )
@@ -388,7 +390,7 @@ _ORDER_RESET_FIELDS = frozenset({
     "_profile_options_offered", "_diagnostic_label", "_prev_order_snapshot",
     "_test_menu_options", "_test_menu_adds_to_profile", "_awaiting_additional_test",
     "_offering_extra_analysis",
-        "_post_close_correction_field", "_post_close_correction",
+        "_post_close_correction_field", "_post_close_correction", "_cambio_registrada",
     # Al abrir otra orden, la oferta de cierre quedó resuelta ("va otra") — si la marca
     # sobrevive, la red de la oferta (ERR-134/135) pisa las preguntas de la orden nueva.
     "_pedido_offer_pending", "_pedido_offer_reasked",
@@ -2483,6 +2485,7 @@ def _finalize_request(chat_id: str, session: dict, ai_response: dict, started_fr
                 "requesting_doctor": campos.get("requesting_doctor"),
                 "exam_type": campos.get("exam_type"),
                 "total": int((perfil or {}).get("total_estimated") or 0),
+                "request_id": (order_info or {}).get("request_id"),
             })
             campos["_pedido_ordenes"] = ordenes
     _record_favorite_profile(session, order_info, ai_response.get("captured_fields", {}))
@@ -3164,6 +3167,11 @@ def _persist_turn(chat_id: str, user_message: str, ai_response: dict) -> str:
     db.save_message(chat_id, user_message, "user")
     db.save_message(chat_id, ai_response["reply"], "bot")
     fields = ai_response.get("captured_fields", {})
+    if _analisis_del_turno.get() and not fields.get("_order_registered"):
+        resueltos = dict(_analisis_del_turno.get())  # ninguna regla los vuelve a leer
+        if aviso := resueltos.pop("aviso", ""):
+            ai_response["reply"] = f"{aviso}\n{ai_response['reply']}"
+        fields.update(resueltos)
     fields["_pending_intents"] = ai_response.get("pending_intents", [])
     _remember_client_fields(fields)
     _observe_state_health(fields, ai_response.get("phase", ""))
@@ -3558,6 +3566,7 @@ def process_turn(
 ) -> str | None:
     _turn_telefono.set(telefono if channel == "whatsapp" else "")
     _turn_lectura.set({})
+    _analisis_del_turno.set(None)
     session = db.get_or_create_session(chat_id, channel=channel)
     session["channel"] = channel
     history = db.get_recent_messages(chat_id, limit=8)
@@ -3707,7 +3716,8 @@ def process_turn(
     # cliente elige por número, ordinal, código o nombre. Se captura el perfil REAL con su
     # código y precio (para que el resumen muestre el valor), sin depender del modelo.
     if prev_captured.get("_profile_menu_options"):
-        chosen_profiles = _select_profiles_from_menu(user_message, prev_captured["_profile_menu_options"])
+        chosen_profiles = ([] if sentido_analisis.no_elige(user_message)
+                           else _select_profiles_from_menu(user_message, prev_captured["_profile_menu_options"]))
         if chosen_profiles:
             # ERR-077: puede elegir VARIOS ("1, 3 y 6"). El primero es el perfil base y los
             # demás se registran como adicionales, con su precio, en el mismo turno.
@@ -3729,7 +3739,8 @@ def process_turn(
     _propuesta_previa = (list(prev_captured.get("_test_menu_options") or [])
                          if _missing_route_field(session, prev_captured) == "exam_type" else [])
     if prev_captured.get("_test_menu_options"):
-        _selected_tests = _select_tests_from_menu(user_message, prev_captured["_test_menu_options"])
+        _selected_tests = ([] if sentido_analisis.no_elige(user_message)
+                           else _select_tests_from_menu(user_message, prev_captured["_test_menu_options"]))
         if _selected_tests:
             # Menú mostrado para AGREGAR a un perfil base ('qué análisis de orina tienen'
             # durante el ajuste): sumar al perfil, no reemplazarlo.
@@ -3902,6 +3913,7 @@ def process_turn(
         lectura_directa.numero_suelto(session, prev_captured, ai_response, user_message)
 
     fields = ai_response.get("captured_fields", {})
+    _leido = {k: fields.get(k) for k in ("exam_type", "selected_tests", "removed_tests")}
 
     # Estado explícito: arrastra las flags de control del turno anterior (Fase 3.1).
     # Reemplaza la copia manual inline; el comportamiento es idéntico (ver state.carry_over).
@@ -3921,6 +3933,7 @@ def process_turn(
     _candado_provenancia_paciente(fields, prev_captured, user_message)
     if not _opcion:
         lectura_directa.descartar_no_dicho(fields, prev_captured, history, user_message)
+        lectura_directa.tomar_direccion(session, prev_captured, fields, ai_response.get("user_intent_signal"), user_message)
     if _opcion and user_message == opciones_cerradas.PIDE_OBSERVACION:
         return _persist_turn(chat_id, user_message, ai_response)
 
@@ -3932,12 +3945,26 @@ def process_turn(
             return _persist_turn(chat_id, user_message, _aclarar)
         fields = ai_response["captured_fields"]
 
-    # «Los mismos análisis» se copian de la orden anterior del pedido (ERR-214).
-    _mismos = {} if _directa else mismos_analisis.copiar(
-        fields, prev_captured, user_message, _missing_route_field(session, prev_captured))
-    if _mismos and not prev_captured.get("_order_registered"):
-        fields.update(_mismos)
+    # Agregar, quitar, cambiar o copiar análisis: el cambio se aplica a la orden GUARDADA, no se
+    # toma lo que devuelve el modelo como la lista completa (ERR-214 y ERR-215).
+    _registrada = cambio_registrada.responder(
+        prev_captured, fields, _leido, ai_response.get("user_intent_signal"), user_message)
+    if _registrada:
+        return _persist_turn(chat_id, user_message, _registrada)
+    _cambio = None if _directa else turno_analisis.aplicar(
+        session, prev_captured, fields, _leido, ai_response.get("user_intent_signal"), user_message,
+        en_ruta=entry_intent == "route_scheduling" and _turn_prev_phase.get() not in TERMINAL_PHASES)
+    if _cambio and "pregunta" in _cambio:
+        # Preguntó por un análisis con la orden ya cargada: se contesta y la orden no se toca.
+        _lateral = _base_route_response(
+            _cambio["pregunta"] or ai_response.get("reply") or "", coherencia.con_lo_captado(session, prev_captured, fields))
+        _lateral["message_mode"] = "side_question"
+        return _persist_turn(chat_id, user_message, _resume_route_after_lateral_turn(session, _lateral))
+    if _cambio and not _cambio.get("sigue"):
+        return _persist_turn(chat_id, user_message, _cambio)
+    if _cambio and not prev_captured.get("_order_registered"):
         ai_response["user_intent_signal"] = "provides_requested_data"
+        _analisis_del_turno.set({**_cambio["analisis"], "aviso": _cambio["aviso"]} if _cambio["fijar"] else None)
 
     # Respuesta a una PROPUESTA de análisis, señal-primero (ERR-198; regla del usuario,
     # 2026-11-09: el cliente acepta o rechaza con sus palabras, no con una frase fija).
@@ -4043,11 +4070,13 @@ def process_turn(
     # (clave en multiorden: no arrastrar un perfil de otra especie) y ofrece perfiles de la
     # especie. No aplica a un ajuste PARCIAL ('el mismo pero sin X').
     if (entry_intent == "route_scheduling"
+            and not _cambio  # ya se aplicó el cambio: «quedan… y Perfil Prequirúrgico I» no pide ver perfiles
             and (session.get("client_id") or prev_captured.get("_client_found"))
             and prev_captured.get("species")
             and not _wants_partial_analysis_change(user_message)
             and (_wants_profile_recommendation(user_message)
-                 or (_doesnt_know_what_to_ask(user_message)
+                 # «Gracias por la ayuda» con los análisis ya puestos no pide recomendación.
+                 or (_doesnt_know_what_to_ask(user_message) and not orden_analisis.codigos(prev_captured)
                      and _detect_which_field_is_being_asked(history) == "exam_type")
                  # (guion W) "¿Tienes perfiles pre quirúrgico?": la mención de
                  # perfil/perfiles entra y la CATEGORÍA resuelta contra la base decide
@@ -4064,7 +4093,7 @@ def process_turn(
             return _persist_turn(chat_id, user_message, category_response)
         if (not prev_captured.get("_profile_menu_options")
                 and (_wants_profile_recommendation(user_message)
-                     or (_doesnt_know_what_to_ask(user_message)
+                     or (_doesnt_know_what_to_ask(user_message) and not orden_analisis.codigos(prev_captured)
                          and _detect_which_field_is_being_asked(history) == "exam_type"))):
             # Sin categoría nombrada y con un menú ya ofrecido, la selección (o el
             # pipeline) resuelven — no se re-recomienda encima.
@@ -4081,7 +4110,8 @@ def process_turn(
                     ),
                 )
 
-    diagnostic_profile_response = _diagnostic_label_profile_turn(session, prev_captured, user_message)
+    diagnostic_profile_response = None if _cambio else _diagnostic_label_profile_turn(
+        session, prev_captured, user_message)
     if diagnostic_profile_response:
         return _persist_turn(chat_id, user_message, diagnostic_profile_response)
 
@@ -4355,7 +4385,7 @@ def process_turn(
     if (session.get("intent_current") == "route_scheduling"
             and _turn_prev_phase.get() not in TERMINAL_PHASES
             and (signal == "same_as_previous" or _is_same_as_previous(user_message))
-            and not _mismos  # ya se copiaron, junto con los demás datos del mensaje
+            and not _cambio  # ya se copiaron, junto con los demás datos del mensaje
             and not _wants_to_change_client(user_message)):
         if prev_captured.get("_prev_order_snapshot") or prev_captured.get("_client_memory"):
             same_resolution = _resolve_same_as_previous(prev_captured, user_message, history)
@@ -4624,7 +4654,7 @@ def process_turn(
             )
         dictado = coherencia.paciente_dictado(fields, prev_captured, user_message)
         seguimiento = _begin_followup_order(prev_captured, user_message)
-        seguimiento["captured_fields"].update({**dictado, **_mismos})  # no se le vuelve a pedir lo que ya dijo
+        seguimiento["captured_fields"].update({**dictado, **(_cambio or {}).get("analisis", {})})  # no se le vuelve a pedir lo que ya dijo
         return _persist_turn(chat_id, user_message, seguimiento)
 
     # Etapa 2b — la OFERTA señal-primero: el gate de estado se queda; la interpretación
